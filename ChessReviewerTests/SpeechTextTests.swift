@@ -13,6 +13,11 @@ final class SpeechTextTests: XCTestCase {
     func testPieceMoves() {
         XCTAssertEqual(SpeechText.spokenForm(of: "Nf6"), "Knight to f6")
         XCTAssertEqual(SpeechText.spokenForm(of: "Nc3+"), "Knight to c3, check")
+        // The g-file: "gee", not the dictionary word "jee" (premium-voice
+        // verification, same reason as the a-file's "eigh").
+        XCTAssertEqual(SpeechText.spokenForm(of: "g4"), "gee 4")
+        XCTAssertEqual(SpeechText.spokenForm(of: "Bg5"), "Bishop to gee 5")
+        XCTAssertEqual(SpeechText.spokenForm(of: "hxg4"), "pawn captures gee 4")
         XCTAssertEqual(SpeechText.spokenForm(of: "Bb5"), "Bishop to b5")
     }
 

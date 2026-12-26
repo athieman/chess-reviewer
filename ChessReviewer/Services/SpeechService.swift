@@ -181,18 +181,23 @@ enum SpeechText {
         return san + suffix // quiet pawn move ("e4") reads fine as-is
     }
 
-    /// A destination square with its a-file pronounced as the letter name:
-    /// "a4" → "ay 4", never the English article "a four". Only the a-file
-    /// collides with a word — "f6" already reads as "f six" — so every
-    /// other destination passes through untouched.
+    /// A destination square whose file letter would be misread by speech
+    /// synthesis, pronounced as the letter name instead: "a4" → "eigh 4"
+    /// (never the English article "a four") and "g4" → "gee 4" (never a
+    /// garbled "jee"). Only these two files collide with words or read
+    /// wrong — "f6" already reads as "f six" — so every other destination
+    /// passes through untouched.
     private static func spokenSquare(_ square: String) -> String {
-        guard let first = square.first, "aA".contains(first),
-              square.count >= 2 else { return square }
-        return "eigh \(square.dropFirst())"
+        guard let first = square.first, square.count >= 2 else { return square }
+        switch first {
+        case "a", "A": return "eigh \(square.dropFirst())"
+        case "g", "G": return "gee \(square.dropFirst())"
+        default: return square
+        }
     }
 
     /// Pronounce a SAN file letter as its letter name, so speech synthesis
-    /// says "ay" rather than the English article "a".
+    /// never reads it as a word ("a" as the article, "g"-files mangled).
     private static func spokenFile(_ letter: Character) -> String {
         switch letter {
         // "ay" is a dictionary word and voices (including premium ones)
@@ -208,7 +213,10 @@ enum SpeechText {
         // voices; "ef" is the respelling that reliably reads as one
         // /ɛf/ syllable.
         case "f": return "ef"
-        case "g": return "jee"
+        // "jee" is a dictionary word and premium voices render it
+        // unpredictably; "gee" is not, so they fall back to phonetics and
+        // say the letter name /dʒiː/ — verified by ear against Zoe.
+        case "g": return "gee"
         case "h": return "aitch"
         default: return String(letter)
         }

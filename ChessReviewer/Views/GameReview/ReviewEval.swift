@@ -74,4 +74,16 @@ enum ReviewEval {
     static func sideToMove(_ fen: String) -> String {
         fen.split(separator: " ").dropFirst().first.map(String.init) ?? "w"
     }
+
+    /// Win share (0...1) for the side that JUST moved, given the resulting
+    /// position's search result — whose side-to-move is the opponent. Mate
+    /// scores resolve to 0 or 1 (the mover delivered — or was delivered —
+    /// the mate); otherwise the score flips into the mover's frame and
+    /// through the same sigmoid the evaluation bar uses.
+    static func moverWinShare(afterScore: Int32, afterMate: Int32, moverIsWhite: Bool) -> Double? {
+        if afterMate != 0 { return afterMate < 0 ? 1 : 0 }
+        let moverCp = -Int(afterScore)
+        let whiteCp = moverIsWhite ? moverCp : -moverCp
+        return whiteShare(centipawns: whiteCp)
+    }
 }

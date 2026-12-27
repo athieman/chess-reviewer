@@ -4,6 +4,22 @@ import XCTest
 /// Pure logic extracted from the review screen: evaluation-bar inputs
 /// (`ReviewEval`) and end-of-game wording (`GameEnd`).
 final class ReviewLogicTests: XCTestCase {
+    func testMoverWinShare() {
+        // White just moved into a position the opponent evaluates at -300:
+        // White is up material, so the mover's share is high.
+        let whiteShare = ReviewEval.moverWinShare(afterScore: -300, afterMate: 0, moverIsWhite: true)
+        XCTAssertGreaterThan(whiteShare ?? 0, 0.5)
+        // The same search result with Black as the mover: Black is the one
+        // down, so the share is low.
+        let blackShare = ReviewEval.moverWinShare(afterScore: -300, afterMate: 0, moverIsWhite: false)
+        XCTAssertLessThan(blackShare ?? 1, 0.5)
+        // Forced mates resolve to the extremes: the side-to-move (the
+        // opponent) mating means the mover lost; being mated means won.
+        XCTAssertEqual(ReviewEval.moverWinShare(afterScore: 0, afterMate: 3, moverIsWhite: true), 0)
+        XCTAssertEqual(ReviewEval.moverWinShare(afterScore: 0, afterMate: -3, moverIsWhite: true), 1)
+    }
+
+
     // MARK: Helpers
 
     private func assessment(

@@ -195,9 +195,26 @@ struct PuzzlePlayView: View {
     private enum RevealPhase: Equatable { case setup, sliding, ready }
     @State private var revealPhase: RevealPhase = .ready
 
-    private enum Outcome: Equatable {
-        case solved
-        case missed(bestUci: String, bestSan: String)
+    private enum Outcome {
+        case computing
+        case done(PuzzleEvaluation)
+    }
+
+    /// The three-way comparison shown after a puzzle answer: the move the
+    /// player guessed, the engine's best move, and the move the player
+    /// actually played in the game — each with its classification and win
+    /// share from the player's side.
+    private struct PuzzleEvaluation {
+        let wasBest: Bool
+        let guessSan: String
+        let guessClassification: MoveClassification?
+        let guessWin: Double?
+        let bestSan: String
+        let bestUci: String
+        let bestWin: Double?
+        let gameMoveSan: String?
+        let gameClassification: MoveClassification?
+        let gameWin: Double?
     }
 
     private var puzzle: PuzzleRecord? {
@@ -227,7 +244,7 @@ struct PuzzlePlayView: View {
                         lastMove: revealPhase == .ready ? lastMoveSquares(puzzle) : nil,
                         selectedSquare: selectedSquare,
                         legalTargets: legalTargets,
-                        arrow: outcome == .solved ? nil : bestMoveArrow(puzzle),
+                        arrow: bestMoveArrow(puzzle),
                         interactive: outcome == nil && revealPhase == .ready,
                         onSquareTap: handleTap,
                         onSquareDrag: handleDrag,
@@ -352,8 +369,10 @@ struct PuzzlePlayView: View {
     }
 
     private func bestMoveArrow(_ puzzle: PuzzleRecord) -> (from: String, to: String)? {
-        guard let outcome, case .missed(let bestUci, _) = outcome, bestUci.count >= 4 else { return nil }
-        return (String(bestUci.prefix(2)), String(bestUci.dropFirst(2).prefix(2)))
+        guard let outcome, case .done(let evaluation) = outcome,
+              !evaluation.wasBest, evaluation.bestUci.count >= 4 else { return nil }
+        return (String(evaluation.bestUci.prefix(2)),
+                String(evaluation.bestUci.dropFirst(2).prefix(2)))
     }
 
     private func handleTap(_ square: String) {
@@ -430,74 +449,201 @@ struct PuzzlePlayView: View {
             matches = chosen.uci.prefix(4) == puzzle.bestUci.prefix(4)
         }
         if matches {
-            outcome = .solved
             model.markPuzzleSolved(puzzle)
-            // Spoken feedback (silent when no voice is selected): a varied
-            // congratulation, then why the move is the best one.
-            var spoken = SpeechPhrases.randomCongratulation()
-            if let why = spokenExplanation(puzzle) {
-                spoken += " " + why
-            }
-            SpeechManager.shared.speak(spoken)
-        } else {
-            outcome = .missed(bestUci: puzzle.bestUci, bestSan: puzzle.bestSan)
-            // The arrow showing the best move is visual only, so the voice
-            // names it — with a varied "not quite" opener, then why the best
-            // move beats the one played.
-            var spoken = SpeechPhrases.randomNotQuite()
-                + " You played \(SpeechText.spokenForm(of: chosen.san))."
-                + " The best move was \(SpeechText.spokenForm(of: puzzle.bestSan))."
-            if let why = spokenExplanation(puzzle) {
-                spoken += " " + why
-            }
-            SpeechManager.shared.speak(spoken)
         }
+        // Every legal answer is now evaluated, not just checked against the
+        // recorded best: the panel compares the guess, the best move, and
+        // the game's move — classified, with win shares.
+        outcome = .computing
+        evaluate(guess: chosen, puzzle: puzzle, wasBest: matches)
     }
 
-    /// The puzzle's explanation in speakable form: SAN tokens rendered as
-    /// letters and captures, the same conversion the review screen uses.
-    private func spokenExplanation(_ puzzle: PuzzleRecord) -> String? {
-        guard let explanation = puzzle.explanation,
-              !explanation.trimmingCharacters(in: .whitespaces).isEmpty else { return nil }
-        return SpeechText.convertingSAN(in: explanation)
+    /// Classify the guessed move, the engine's best, and the move played in
+    /// the game, each against the same before-position, and compute win
+    /// shares from the player's side. Four searches at the current analysis
+    /// speed, off the main thread; the panel shows a spinner meanwhile.
+    private func evaluate(guess: EngineMove, puzzle: PuzzleRecord, wasBest: Bool) {
+        let holder = engine
+        let movetime = AnalysisSettings.movetimeMs
+        Task.detached(priority: .userInitiated) {
+            let search = holder.borrowing()
+            let limits = SearchLimits(depth: 0, movetimeMs: movetime, softNodes: 0, hardNodes: 0)
+
+            func after(_ uci: String) -> (score: Int32, mate: Int32)? {
+                try? search.setFen(fen: puzzle.fen)
+                try? search.makeMove(uci: uci)
+                guard let result = try? search.analyze(limits: limits) else { return nil }
+                return (result.score, result.mate)
+            }
+
+            func winShare(_ r: (score: Int32, mate: Int32)?) -> Double? {
+                r.flatMap {
+                    ReviewEval.moverWinShare(afterScore: $0.score, afterMate: $0.mate,
+                                             moverIsWhite: puzzle.color == "w")
+                }
+            }
+
+            try? search.setFen(fen: puzzle.fen)
+            guard let before = try? search.analyze(limits: limits), !before.bestMove.isEmpty else {
+                // Engine unavailable: name the three moves, classify nothing.
+                await MainActor.run {
+                    outcome = .done(PuzzleEvaluation(
+                        wasBest: wasBest, guessSan: guess.san, guessClassification: nil, guessWin: nil,
+                        bestSan: puzzle.bestSan, bestUci: puzzle.bestUci, bestWin: nil,
+                        gameMoveSan: puzzle.playedSan, gameClassification: nil, gameWin: nil))
+                }
+                return
+            }
+
+            let legal = search.legalMovesDetailed()
+            let playedKey = puzzle.playedSan.trimmingCharacters(in: CharacterSet(charactersIn: "+#"))
+            let gameMove = legal.first {
+                $0.san.trimmingCharacters(in: CharacterSet(charactersIn: "+#")) == playedKey
+            }
+
+            let afterGuess = after(guess.uci)
+            let afterGame = gameMove.flatMap { after($0.uci) }
+            let afterBest = after(before.bestMove)
+            let bestSan = legal.first { $0.uci == before.bestMove }?.san ?? before.bestMove
+
+            func classify(_ r: (score: Int32, mate: Int32)?, played: String) -> MoveClassification? {
+                r.map {
+                    classifyExploredMove(
+                        beforeScore: before.score, beforeMate: before.mate,
+                        afterScore: $0.score, afterMate: $0.mate,
+                        beforeBest: before.bestMove, played: played)
+                }
+            }
+
+            let evaluation = PuzzleEvaluation(
+                wasBest: wasBest,
+                guessSan: guess.san,
+                guessClassification: classify(afterGuess, played: guess.uci),
+                guessWin: winShare(afterGuess),
+                bestSan: bestSan,
+                bestUci: before.bestMove,
+                bestWin: winShare(afterBest),
+                gameMoveSan: gameMove?.san ?? puzzle.playedSan,
+                gameClassification: gameMove.flatMap { classify(afterGame, played: $0.uci) },
+                gameWin: winShare(afterGame))
+
+            // Spoken feedback (silent when no voice is selected): the same
+            // openers as before, now naming the classifications.
+            await MainActor.run {
+                outcome = .done(evaluation)
+                var spoken: String
+                if wasBest {
+                    spoken = SpeechPhrases.randomCongratulation()
+                } else {
+                    spoken = SpeechPhrases.randomNotQuite()
+                        + " You played \(SpeechText.spokenForm(of: guess.san))"
+                    if let c = evaluation.guessClassification {
+                        spoken += ", \(c.label.lowercased())"
+                    }
+                    spoken += ". The best move was \(SpeechText.spokenForm(of: bestSan))."
+                    if let gm = gameMove, let gc = evaluation.gameClassification {
+                        spoken += " In your game you played \(SpeechText.spokenForm(of: gm.san)), \(gc.label.lowercased())."
+                    }
+                }
+                if let explanation = puzzle.explanation,
+                   !explanation.trimmingCharacters(in: .whitespaces).isEmpty {
+                    spoken += " " + SpeechText.convertingSAN(in: explanation)
+                }
+                SpeechManager.shared.speak(spoken)
+            }
+        }
     }
 
     @ViewBuilder
     private func outcomePanel(_ puzzle: PuzzleRecord) -> some View {
         switch outcome {
-        case .solved:
-            VStack(spacing: 8) {
-                HStack(spacing: 8) {
-                    Text("🎯").font(.title2)
-                    Text("Great find — \(puzzle.bestSan) is best!")
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(.green)
-                    Spacer()
-                    Button("Next") { advance() }
-                        .buttonStyle(.borderedProminent)
-                }
-                if let explanation = puzzle.explanation, !explanation.isEmpty {
-                    Text(explanation)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                }
+        case .computing:
+            HStack(spacing: 8) {
+                ProgressView().controlSize(.small)
+                Text("Evaluating…")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
             }
-        case .missed:
-            // The blue arrow on the board shows the best move; this caption
-            // and the voice say why it beats the move played.
+        case .done(let evaluation):
             VStack(spacing: 8) {
+                if evaluation.wasBest {
+                    HStack(spacing: 8) {
+                        Text("🎯").font(.title2)
+                        Text("Great find — \(evaluation.bestSan) is best!")
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(.green)
+                        Spacer()
+                        Button("Next") { advance() }
+                            .buttonStyle(.borderedProminent)
+                    }
+                } else {
+                    HStack(spacing: 8) {
+                        Text("You played \(evaluation.guessSan)")
+                            .font(.subheadline.weight(.semibold))
+                        if let classification = evaluation.guessClassification {
+                            classificationChip(classification)
+                        }
+                        Spacer()
+                        Button("Next") { advance() }
+                            .buttonStyle(.borderedProminent)
+                    }
+                }
+
+                // The three moves side by side: the guess, the best, and the
+                // one played in the game — classified, with win shares.
+                evaluationRow(title: "Your move", san: evaluation.guessSan,
+                              classification: evaluation.guessClassification, win: evaluation.guessWin)
+                evaluationRow(title: "Best move", san: evaluation.bestSan,
+                              classification: .best, win: evaluation.bestWin)
+                if let gameSan = evaluation.gameMoveSan {
+                    evaluationRow(title: "In your game", san: gameSan,
+                                  classification: evaluation.gameClassification, win: evaluation.gameWin)
+                }
+
                 if let explanation = puzzle.explanation, !explanation.isEmpty {
                     Text(explanation)
                         .font(.caption)
                         .foregroundStyle(.secondary)
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
-                Button("Next") { advance() }
-                    .buttonStyle(.borderedProminent)
             }
         case nil:
             EmptyView()
+        }
+    }
+
+    /// A classification chip in the review screen's visual language.
+    private func classificationChip(_ classification: MoveClassification) -> some View {
+        Text(classification.symbol.isEmpty
+             ? classification.label
+             : "\(classification.symbol) \(classification.label)")
+            .font(.caption2.weight(.semibold))
+            .padding(.horizontal, 6).padding(.vertical, 2)
+            .background(classification.tint.opacity(0.15), in: Capsule())
+            .foregroundStyle(classification.tint)
+    }
+
+    /// One row of the three-move comparison: title, move, classification,
+    /// and the win share from the player's side.
+    private func evaluationRow(title: String, san: String,
+                               classification: MoveClassification?, win: Double?) -> some View {
+        HStack(spacing: 8) {
+            Text(title)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .frame(width: 80, alignment: .leading)
+            Text(san)
+                .font(.subheadline.weight(.medium))
+            if let classification {
+                classificationChip(classification)
+            }
+            Spacer()
+            if let win {
+                Text("Win \(Int((win * 100).rounded()))%")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .monospacedDigit()
+            }
         }
     }
 

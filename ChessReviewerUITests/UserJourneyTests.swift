@@ -425,7 +425,9 @@ final class UserJourneyTests: XCTestCase {
         tapSquare("square-a1")
         tapSquare("square-a8")
 
-        XCTAssertTrue(text("Great find").waitForExistence(timeout: 10),
+        // The answer panel now classifies three moves with four engine
+        // searches at the current speed — generous headroom for a cold engine.
+        XCTAssertTrue(text("Great find").waitForExistence(timeout: 30),
                       "the mating move should be recognized as the best move")
     }
 

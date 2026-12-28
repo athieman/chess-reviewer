@@ -12,6 +12,11 @@ struct PuzzlesView: View {
     @State private var session: [PuzzleRecord] = []
     @State private var showSession = false
 
+    /// When on, the bank list and the practice queue carry only blunders —
+    /// mistakes are excluded. A view-level filter: the stored bank keeps
+    /// both classifications, so toggling is instant and lossless.
+    @AppStorage("puzzlesBlundersOnly") private var blundersOnly = false
+
     /// The account's puzzles, cached: with ~40k records a filter over the
     /// whole bank on every render (every scroll tick re-reads `body`) is
     /// the difference between smooth and hung. Populated outside `body`
@@ -32,7 +37,10 @@ struct PuzzlesView: View {
     /// from inside `body`, because mutating @State during a view update
     /// invalidates the render and can loop.
     private func refreshCaches() {
-        let puzzles = model.puzzleBank.filter { $0.profileId == profile.id }
+        let all = model.puzzleBank.filter { $0.profileId == profile.id }
+        let puzzles = blundersOnly
+            ? all.filter { $0.classification.lowercased() == "blunder" }
+            : all
         cachedMyPuzzles = puzzles
         let week: Double = 7 * 24 * 60 * 60
         let now = Date().timeIntervalSince1970
@@ -69,6 +77,7 @@ struct PuzzlesView: View {
                         }
                     }
                     .disabled(building || !model.areGamesLoaded(profile))
+                    Toggle("Blunders only", isOn: $blundersOnly)
                 }
             } footer: {
                 Text("Puzzles come from games you've analyzed — analyze more games for more puzzles.")
@@ -101,9 +110,11 @@ struct PuzzlesView: View {
             refreshCaches()
         }
         // Keep the caches in step with the bank (rebuilds, solves,
-        // profile switches): any change re-filters once, not per render.
+        // profile switches) and with the blunders-only toggle: any change
+        // re-filters once, not per render.
         .onChange(of: model.puzzleBank.count) { _ in refreshCaches() }
         .onChange(of: profile.id) { _ in refreshCaches() }
+        .onChange(of: blundersOnly) { _ in refreshCaches() }
         .navigationDestination(isPresented: $showSession) {
             PuzzlePlayView(puzzles: session, profile: profile)
         }

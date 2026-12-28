@@ -469,11 +469,20 @@ struct PuzzlePlayView: View {
             let search = holder.borrowing()
             let limits = SearchLimits(depth: 0, movetimeMs: movetime, softNodes: 0, hardNodes: 0)
 
+            // Cached per move: the same move searched twice can return
+            // slightly different scores (the second search hits a warmer
+            // transposition table), and a few centipawns of jitter is
+            // enough to flip a classification band. Caching makes one move
+            // one set of numbers everywhere it appears in the panel.
+            var afterCache: [String: (score: Int32, mate: Int32)] = [:]
             func after(_ uci: String) -> (score: Int32, mate: Int32)? {
+                if let hit = afterCache[uci] { return hit }
                 try? search.setFen(fen: puzzle.fen)
                 try? search.makeMove(uci: uci)
                 guard let result = try? search.analyze(limits: limits) else { return nil }
-                return (result.score, result.mate)
+                let r = (result.score, result.mate)
+                afterCache[uci] = r
+                return r
             }
 
             func winShare(_ r: (score: Int32, mate: Int32)?) -> Double? {
@@ -502,7 +511,15 @@ struct PuzzlePlayView: View {
             }
 
             let afterGuess = after(guess.uci)
-            let afterGame = gameMove.flatMap { after($0.uci) }
+            // The game's move IS the guess's move whenever the UCI matches
+            // or the SAN matches (a different UCI reaching the same square
+            // — disambiguation or promotion — is the same resulting
+            // position). The same move must read the same in both rows.
+            let sanKey = { (s: String) in s.trimmingCharacters(in: CharacterSet(charactersIn: "+#")) }
+            let gameIsGuess = gameMove.map {
+                $0.uci == guess.uci || sanKey($0.san) == sanKey(guess.san)
+            } ?? false
+            let afterGame = gameIsGuess ? afterGuess : gameMove.flatMap { after($0.uci) }
             let afterBest = after(before.bestMove)
             let bestSan = legal.first { $0.uci == before.bestMove }?.san ?? before.bestMove
 

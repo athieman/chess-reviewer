@@ -115,6 +115,32 @@ final class IllegalMoveExplanationTests: XCTestCase {
         }
     }
 
+    func testUnreachableOwnPieceIsMisTapNotLecture() {
+        // A knight on b1 tapping its own pawn on h5: the square is
+        // unreachable, so this is a mis-tap (deselect), not a lesson about
+        // own pieces — the occupant check must not fire before geometry.
+        // Knight on b1, own pawn on h5, nothing else to worry about.
+        let fen = "4k3/7P/8/8/8/8/8/1N2K3 w - - 0 1"
+        let result = IllegalMoveExplanation.classify(
+            fen: fen, moverColor: "w", from: "b1", to: "h5", legalUCIs: [])
+        guard case .geometry = result else {
+            return XCTFail("expected .geometry, got \(result)")
+        }
+    }
+
+    func testReachableOwnPieceIsStillExplained() {
+        // A knight on f3 tapping its own bishop on e5: the square IS
+        // reachable, so the own-piece rule is the honest lesson.
+        // Knight on f3, own bishop on e5 — a knight move away.
+        let fen = "4k3/8/8/4B3/8/5N2/8/4K3 w - - 0 1"
+        let result = IllegalMoveExplanation.classify(
+            fen: fen, moverColor: "w", from: "f3", to: "e5", legalUCIs: [])
+        guard case .rule(let reason) = result else {
+            return XCTFail("expected .rule, got \(result)")
+        }
+        XCTAssertEqual(reason, "You can't move onto your own bishop.")
+    }
+
     func testPseudoLegalButIllegalIsClassifiedAsRule() {
         // White queen e2, black king e8, white pawn e5 blocking the file:
         // the queen CANNOT legally reach e8 (blocked), but the shape is

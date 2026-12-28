@@ -46,14 +46,19 @@ enum IllegalMoveExplanation {
         if kind == "k", abs(df) == 2 {
             return .rule("Castling isn't available right now.")
         }
-        if let target = placement[to], target.isUppercase == moverIsWhite {
-            return .rule("You can't move onto your own \(pieceName(target)).")
-        }
-        // Geometry first: a mis-tap reads as a deselect, not a question.
+        // Geometry BEFORE the occupant check: a tap no piece of this kind
+        // could ever reach — or a slider's path blocked by anything — is a
+        // mis-tap, whatever stands on the square. Checking the occupant
+        // first made an unreachable own-piece square say "You can't move
+        // onto your own pawn", a lecture for a tap that was never a move.
         if geometryViolation(kind: kind, moverIsWhite: moverIsWhite,
                              from: fromXY, to: toXY, df: df, dr: dr,
                              placement: placement) != nil {
             return .geometry
+        }
+        // The shape is fine; only the square's occupant makes it illegal.
+        if let target = placement[to], target.isUppercase == moverIsWhite {
+            return .rule("You can't move onto your own \(pieceName(target)).")
         }
         // Pseudo-legal but forbidden: king safety is the only remaining
         // explainer, and it is the case worth teaching.

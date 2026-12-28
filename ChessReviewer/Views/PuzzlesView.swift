@@ -548,11 +548,20 @@ struct PuzzlePlayView: View {
             let afterGuess = after(guess.uci)
             let bestSan = legal.first { $0.uci == before.bestMove }?.san ?? before.bestMove
 
-            // The best move's row reads the position's OWN evaluation — the
-            // value of best play — instead of searching the best move's
-            // result separately, which could disagree with it (the reported
-            // 0%-vs-3% inversion) and costs a search.
-            let bestWin = ReviewEval.sideWinShare(score: before.score, mate: before.mate)
+            // Is the guess the displayed best move (UCI or SAN — the same
+            // equivalence the game-move match uses)?
+            let guessIsBest = legal.first { $0.uci == before.bestMove }.map {
+                $0.uci == guess.uci || sanKey($0.san) == sanKey(guess.san)
+            } ?? false
+
+            // The best move's row reads the STORED analysis's evaluation of
+            // the before-position when the record carries it — the same
+            // provenance as the game's move row, so both fixed rows agree
+            // with the analysis that made this a puzzle. Only records from
+            // before the stored evaluations fall back to the fresh search.
+            let bestWin = puzzle.evalBeforeCp
+                .flatMap { ReviewEval.sideWinShare(score: $0, mate: 0) }
+                ?? ReviewEval.sideWinShare(score: before.score, mate: before.mate)
 
             // The game's move comes from the stored analysis that made this
             // a puzzle whenever the record carries its evaluations: the row
@@ -573,16 +582,22 @@ struct PuzzlePlayView: View {
             }
 
             // The guess row normally reports the fresh search — but when the
-            // guess IS the game's move and the record carries the stored
-            // numbers, it adopts them: one move must never carry two
-            // verdicts in the same panel, and the stored analysis is the
-            // puzzle's provenance (the fresh search runs at whatever speed
-            // is current, which can classify the same move differently).
+            // guess IS one of the other two rows' move and the record carries
+            // the stored numbers, it adopts them: one move must never carry
+            // two verdicts (or two win shares) in the same panel. The stored
+            // analysis is the puzzle's provenance (the fresh search runs at
+            // whatever speed is current, which can classify the same move
+            // differently), and the best row's verdict follows the stored
+            // evaluation — a guess of the best move must read the same
+            // numbers as the best row.
             let guessClassification: MoveClassification?
             let guessWin: Double?
             if gameIsGuess, let stored = Self.storedGameRow(puzzle) {
                 guessClassification = stored.classification
                 guessWin = stored.win
+            } else if guessIsBest {
+                guessClassification = .best
+                guessWin = bestWin
             } else {
                 guessClassification = classify(afterGuess, played: guess.uci)
                 guessWin = winShare(afterGuess)

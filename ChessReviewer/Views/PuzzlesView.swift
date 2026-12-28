@@ -526,6 +526,16 @@ struct PuzzlePlayView: View {
 
             let legal = search.legalMovesDetailed()
 
+            // Which legal move is the game's? SAN matching (check/mate marks
+            // trimmed) — a different UCI reaching the same square
+            // (disambiguation or promotion) is the same resulting position.
+            let sanKey = { (s: String) in s.trimmingCharacters(in: CharacterSet(charactersIn: "+#")) }
+            let playedKey = sanKey(puzzle.playedSan)
+            let gameMove = legal.first { sanKey($0.san) == playedKey }
+            let gameIsGuess = gameMove.map {
+                $0.uci == guess.uci || sanKey($0.san) == sanKey(guess.san)
+            } ?? false
+
             func classify(_ r: (score: Int32, mate: Int32)?, played: String) -> MoveClassification? {
                 r.map {
                     classifyExploredMove(
@@ -556,29 +566,33 @@ struct PuzzlePlayView: View {
             if let stored = Self.storedGameRow(puzzle) {
                 (gameSan, gameClassification, gameWin) = stored
             } else {
-                let playedKey = puzzle.playedSan.trimmingCharacters(in: CharacterSet(charactersIn: "+#"))
-                let move = legal.first {
-                    $0.san.trimmingCharacters(in: CharacterSet(charactersIn: "+#")) == playedKey
-                }
-                // The game's move IS the guess's move whenever the UCI matches
-                // or the SAN matches (a different UCI reaching the same square
-                // — disambiguation or promotion — is the same resulting
-                // position). The same move must read the same in both rows.
-                let sanKey = { (s: String) in s.trimmingCharacters(in: CharacterSet(charactersIn: "+#")) }
-                let gameIsGuess = move.map {
-                    $0.uci == guess.uci || sanKey($0.san) == sanKey(guess.san)
-                } ?? false
-                let afterGame = gameIsGuess ? afterGuess : move.flatMap { after($0.uci) }
-                gameSan = move?.san ?? puzzle.playedSan
-                gameClassification = move.flatMap { classify(afterGame, played: $0.uci) }
+                let afterGame = gameIsGuess ? afterGuess : gameMove.flatMap { after($0.uci) }
+                gameSan = gameMove?.san ?? puzzle.playedSan
+                gameClassification = gameMove.flatMap { classify(afterGame, played: $0.uci) }
                 gameWin = winShare(afterGame)
+            }
+
+            // The guess row normally reports the fresh search — but when the
+            // guess IS the game's move and the record carries the stored
+            // numbers, it adopts them: one move must never carry two
+            // verdicts in the same panel, and the stored analysis is the
+            // puzzle's provenance (the fresh search runs at whatever speed
+            // is current, which can classify the same move differently).
+            let guessClassification: MoveClassification?
+            let guessWin: Double?
+            if gameIsGuess, let stored = Self.storedGameRow(puzzle) {
+                guessClassification = stored.classification
+                guessWin = stored.win
+            } else {
+                guessClassification = classify(afterGuess, played: guess.uci)
+                guessWin = winShare(afterGuess)
             }
 
             let evaluation = PuzzleEvaluation(
                 wasBest: wasBest,
                 guessSan: guess.san,
-                guessClassification: classify(afterGuess, played: guess.uci),
-                guessWin: winShare(afterGuess),
+                guessClassification: guessClassification,
+                guessWin: guessWin,
                 bestSan: bestSan,
                 bestUci: before.bestMove,
                 bestWin: bestWin,

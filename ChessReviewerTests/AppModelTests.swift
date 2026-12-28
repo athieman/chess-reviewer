@@ -341,7 +341,7 @@ final class AppModelTests: XCTestCase {
         await model.ensureGamesLoaded(for: bob)
 
         let savedSpeed = UserDefaults.standard.string(forKey: "analysisSpeed")
-        UserDefaults.standard.set("Quick (100 ms)", forKey: "analysisSpeed")
+        UserDefaults.standard.set("Quick (200 ms)", forKey: "analysisSpeed")
         defer { UserDefaults.standard.set(savedSpeed, forKey: "analysisSpeed") }
 
         // No suspension between the two calls, so Alice's task cannot have
@@ -408,7 +408,7 @@ final class AppModelTests: XCTestCase {
 
         // Quick speed keeps the queue fast; restore afterwards.
         let savedSpeed = UserDefaults.standard.string(forKey: "analysisSpeed")
-        UserDefaults.standard.set("Quick (100 ms)", forKey: "analysisSpeed")
+        UserDefaults.standard.set("Quick (200 ms)", forKey: "analysisSpeed")
         defer { UserDefaults.standard.set(savedSpeed, forKey: "analysisSpeed") }
 
         model.analyzeAll(profile)

@@ -13,20 +13,20 @@ final class AnalysisSpeedTests: XCTestCase {
     }
 
     func testOverrideWinsOverGlobal() {
-        UserDefaults.standard.set("Quick (100 ms)", forKey: "analysisSpeed")
+        UserDefaults.standard.set("Quick (200 ms)", forKey: "analysisSpeed")
         XCTAssertNil(AnalysisSettings.speedOverride(gameKey: key))
-        XCTAssertEqual(AnalysisSettings.resolvedSpeedName(gameKey: key), "Quick (100 ms)")
+        XCTAssertEqual(AnalysisSettings.resolvedSpeedName(gameKey: key), "Quick (200 ms)")
 
-        AnalysisSettings.setSpeedOverride("Deep (10 s)", gameKey: key)
-        XCTAssertEqual(AnalysisSettings.speedOverride(gameKey: key), "Deep (10 s)")
-        XCTAssertEqual(AnalysisSettings.resolvedSpeedName(gameKey: key), "Deep (10 s)")
-        XCTAssertEqual(AnalysisSettings.movetimeMs(gameKey: key), 10_000)
+        AnalysisSettings.setSpeedOverride("Deep (5 s)", gameKey: key)
+        XCTAssertEqual(AnalysisSettings.speedOverride(gameKey: key), "Deep (5 s)")
+        XCTAssertEqual(AnalysisSettings.resolvedSpeedName(gameKey: key), "Deep (5 s)")
+        XCTAssertEqual(AnalysisSettings.movetimeMs(gameKey: key), 5_000)
     }
 
     func testClearingFallsBackToGlobal() {
         UserDefaults.standard.set("Normal (1 s)", forKey: "analysisSpeed")
-        AnalysisSettings.setSpeedOverride("Quick (100 ms)", gameKey: key)
-        XCTAssertEqual(AnalysisSettings.movetimeMs(gameKey: key), 100)
+        AnalysisSettings.setSpeedOverride("Quick (200 ms)", gameKey: key)
+        XCTAssertEqual(AnalysisSettings.movetimeMs(gameKey: key), 200)
 
         AnalysisSettings.setSpeedOverride(nil, gameKey: key)
         XCTAssertNil(AnalysisSettings.speedOverride(gameKey: key))
@@ -47,8 +47,8 @@ final class AnalysisSpeedTests: XCTestCase {
         // A stored choice from an older version keeps its slot's new budget
         // (Quick->Quick, Normal->Normal, Deep->Deep), not an old ms value.
         UserDefaults.standard.set("Quick (1 s)", forKey: "analysisSpeed")
-        XCTAssertEqual(AnalysisSettings.speedName, "Quick (100 ms)")
-        XCTAssertEqual(AnalysisSettings.movetimeMs, 100)
+        XCTAssertEqual(AnalysisSettings.speedName, "Quick (200 ms)")
+        XCTAssertEqual(AnalysisSettings.movetimeMs, 200)
 
         UserDefaults.standard.set("Normal (3 s)", forKey: "analysisSpeed")
         XCTAssertEqual(AnalysisSettings.speedName, "Normal (1 s)")
@@ -59,14 +59,14 @@ final class AnalysisSpeedTests: XCTestCase {
         // so simulate the old stored value directly; the override table lives
         // under this key.
         UserDefaults.standard.set([key: "Deep (5 s)"], forKey: "analysisSpeedOverrides")
-        XCTAssertEqual(AnalysisSettings.speedOverride(gameKey: key), "Deep (10 s)")
+        XCTAssertEqual(AnalysisSettings.speedOverride(gameKey: key), "Deep (5 s)")
         UserDefaults.standard.removeObject(forKey: "analysisSpeedOverrides")
     }
 
     func testOverridesArePerGame() {
         let other = "chesscom/othergame#speed"
         defer { AnalysisSettings.setSpeedOverride(nil, gameKey: other) }
-        AnalysisSettings.setSpeedOverride("Deep (10 s)", gameKey: key)
+        AnalysisSettings.setSpeedOverride("Deep (5 s)", gameKey: key)
         XCTAssertNil(AnalysisSettings.speedOverride(gameKey: other))
         XCTAssertEqual(AnalysisSettings.resolvedSpeedName(gameKey: other), AnalysisSettings.speedName)
     }
@@ -80,11 +80,11 @@ final class AnalysisSpeedTests: XCTestCase {
         // the review toolbar and queue write it.
         let gameKey = AppModel.analysisKey(game)
         defer { AnalysisSettings.setSpeedOverride(nil, gameKey: gameKey) }
-        AnalysisSettings.setSpeedOverride("Deep (10 s)", gameKey: gameKey)
-        XCTAssertEqual(AppModel.desiredSpeedMs(for: game), 10_000)
+        AnalysisSettings.setSpeedOverride("Deep (5 s)", gameKey: gameKey)
+        XCTAssertEqual(AppModel.desiredSpeedMs(for: game), 5_000)
         // An analysis stamped at the global speed is stale for THIS game.
-        XCTAssertTrue(game.engineInfoHasMovetime(1_000).isStaleForSpeed(10_000))
-        XCTAssertFalse(game.engineInfoHasMovetime(10_000).isStaleForSpeed(10_000))
+        XCTAssertTrue(game.engineInfoHasMovetime(1_000).isStaleForSpeed(5_000))
+        XCTAssertFalse(game.engineInfoHasMovetime(5_000).isStaleForSpeed(5_000))
     }
 }
 

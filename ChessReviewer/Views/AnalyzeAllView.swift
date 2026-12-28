@@ -117,7 +117,7 @@ struct AnalyzeAllView: View {
             // an explicit pick (here or on the home screen) is kept, since the
             // picker is bound to the shared setting.
             if UserDefaults.standard.object(forKey: "analysisSpeed") == nil {
-                speedName = "Quick (100 ms)"
+                speedName = "Quick (200 ms)"
             }
         }
         .task(id: estimateTaskKey) { await refreshEstimate() }

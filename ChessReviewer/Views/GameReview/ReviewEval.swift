@@ -76,27 +76,27 @@ enum ReviewEval {
     }
 
     /// Win share (0...1) for the side TO MOVE, given that side's own
-    /// search result — no frame flip. This is the position's own value,
-    /// which for the best move IS the value of best play: reading it
-    /// directly keeps the puzzle panel's best-move row consistent with the
-    /// classification baseline instead of a separate search of the best
-    /// move's result that can disagree with it. Mate resolves to 1 (the
-    /// side to move delivers it) or 0.
-    static func sideWinShare(score: Int32, mate: Int32, isWhite: Bool) -> Double? {
+    /// search result. The sigmoid of a side-relative score IS that side's
+    /// win share — by the symmetry 1 − sigmoid(−x) = sigmoid(x) — so there
+    /// is no frame to flip into and no color to pass: flipping into
+    /// White's frame (the first version did) reported the OPPONENT's share
+    /// for Black, which is exactly the inversion the puzzle panel showed.
+    /// This is the position's own value, which for the best move IS the
+    /// value of best play. Mate resolves to 1 (the side to move delivers
+    /// it) or 0.
+    static func sideWinShare(score: Int32, mate: Int32) -> Double? {
         if mate != 0 { return mate > 0 ? 1 : 0 }
-        let whiteCp = isWhite ? Int(score) : -Int(score)
-        return whiteShare(centipawns: whiteCp)
+        return whiteShare(centipawns: Int(score))
     }
 
     /// Win share (0...1) for the side that JUST moved, given the resulting
-    /// position's search result — whose side-to-move is the opponent. Mate
-    /// scores resolve to 0 or 1 (the mover delivered — or was delivered —
-    /// the mate); otherwise the score flips into the mover's frame and
-    /// through the same sigmoid the evaluation bar uses.
-    static func moverWinShare(afterScore: Int32, afterMate: Int32, moverIsWhite: Bool) -> Double? {
+    /// position's search result — whose side-to-move is the OPPONENT, so the
+    /// mover's share is the sigmoid of the flipped score (same symmetry as
+    /// `sideWinShare`; no color parameter, and none needed — flipping into
+    /// White's frame reported the opponent's share for Black). Mate scores
+    /// resolve to 1 (the mover delivered the mate) or 0.
+    static func moverWinShare(afterScore: Int32, afterMate: Int32) -> Double? {
         if afterMate != 0 { return afterMate < 0 ? 1 : 0 }
-        let moverCp = -Int(afterScore)
-        let whiteCp = moverIsWhite ? moverCp : -moverCp
-        return whiteShare(centipawns: whiteCp)
+        return whiteShare(centipawns: -Int(afterScore))
     }
 }

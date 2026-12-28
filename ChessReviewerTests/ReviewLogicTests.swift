@@ -5,29 +5,28 @@ import XCTest
 /// (`ReviewEval`) and end-of-game wording (`GameEnd`).
 final class ReviewLogicTests: XCTestCase {
     func testSideWinShare() {
-        // The side to move's own frame: no flip. A +200 for White reads
-        // high for White and low for Black.
-        XCTAssertEqual(ReviewEval.sideWinShare(score: 200, mate: 0, isWhite: true),
+        // The score is the side to move's OWN: its sigmoid is that side's
+        // share, for either color — no frame flip, no color parameter.
+        XCTAssertEqual(ReviewEval.sideWinShare(score: 200, mate: 0),
                        ReviewEval.whiteShare(centipawns: 200))
-        XCTAssertLessThan(ReviewEval.sideWinShare(score: 200, mate: 0, isWhite: false) ?? 1, 0.5)
-        // Mate resolves to the extremes: the side to move delivers it.
-        XCTAssertEqual(ReviewEval.sideWinShare(score: 0, mate: 3, isWhite: true), 1)
-        XCTAssertEqual(ReviewEval.sideWinShare(score: 0, mate: -3, isWhite: true), 0)
+        XCTAssertGreaterThan(ReviewEval.sideWinShare(score: 200, mate: 0) ?? 0, 0.5)
+        XCTAssertLessThan(ReviewEval.sideWinShare(score: -200, mate: 0) ?? 1, 0.5)
+        // Mate resolves to the extremes for the side to move.
+        XCTAssertEqual(ReviewEval.sideWinShare(score: 0, mate: 3), 1)
+        XCTAssertEqual(ReviewEval.sideWinShare(score: 0, mate: -3), 0)
     }
 
     func testMoverWinShare() {
-        // White just moved into a position the opponent evaluates at -300:
-        // White is up material, so the mover's share is high.
-        let whiteShare = ReviewEval.moverWinShare(afterScore: -300, afterMate: 0, moverIsWhite: true)
-        XCTAssertGreaterThan(whiteShare ?? 0, 0.5)
-        // The same search result with Black as the mover: Black is the one
-        // down, so the share is low.
-        let blackShare = ReviewEval.moverWinShare(afterScore: -300, afterMate: 0, moverIsWhite: false)
-        XCTAssertLessThan(blackShare ?? 1, 0.5)
+        // afterScore is the OPPONENT's frame (side to move after the move):
+        // the opponent down 300 means the mover is up, for either color.
+        let good = ReviewEval.moverWinShare(afterScore: -300, afterMate: 0)
+        XCTAssertGreaterThan(good ?? 0, 0.5)
+        let bad = ReviewEval.moverWinShare(afterScore: 300, afterMate: 0)
+        XCTAssertLessThan(bad ?? 1, 0.5)
         // Forced mates resolve to the extremes: the side-to-move (the
         // opponent) mating means the mover lost; being mated means won.
-        XCTAssertEqual(ReviewEval.moverWinShare(afterScore: 0, afterMate: 3, moverIsWhite: true), 0)
-        XCTAssertEqual(ReviewEval.moverWinShare(afterScore: 0, afterMate: -3, moverIsWhite: true), 1)
+        XCTAssertEqual(ReviewEval.moverWinShare(afterScore: 0, afterMate: 3), 0)
+        XCTAssertEqual(ReviewEval.moverWinShare(afterScore: 0, afterMate: -3), 1)
     }
 
 

@@ -474,9 +474,8 @@ struct PuzzlePlayView: View {
         default: classification = nil
         }
         // evalAfterCp is mover-relative; moverWinShare wants the opponent's
-        // frame, hence the negation.
-        let win = ReviewEval.moverWinShare(afterScore: -afterCp, afterMate: 0,
-                                           moverIsWhite: puzzle.color == "w")
+        // frame (the side to move after the move), hence the negation.
+        let win = ReviewEval.moverWinShare(afterScore: -afterCp, afterMate: 0)
         return (puzzle.playedSan, classification, win)
     }
 
@@ -509,8 +508,7 @@ struct PuzzlePlayView: View {
 
             func winShare(_ r: (score: Int32, mate: Int32)?) -> Double? {
                 r.flatMap {
-                    ReviewEval.moverWinShare(afterScore: $0.score, afterMate: $0.mate,
-                                             moverIsWhite: puzzle.color == "w")
+                    ReviewEval.moverWinShare(afterScore: $0.score, afterMate: $0.mate)
                 }
             }
 
@@ -544,8 +542,7 @@ struct PuzzlePlayView: View {
             // value of best play — instead of searching the best move's
             // result separately, which could disagree with it (the reported
             // 0%-vs-3% inversion) and costs a search.
-            let bestWin = ReviewEval.sideWinShare(score: before.score, mate: before.mate,
-                                                  isWhite: puzzle.color == "w")
+            let bestWin = ReviewEval.sideWinShare(score: before.score, mate: before.mate)
 
             // The game's move comes from the stored analysis that made this
             // a puzzle whenever the record carries its evaluations: the row

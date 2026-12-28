@@ -75,6 +75,19 @@ enum ReviewEval {
         fen.split(separator: " ").dropFirst().first.map(String.init) ?? "w"
     }
 
+    /// Win share (0...1) for the side TO MOVE, given that side's own
+    /// search result — no frame flip. This is the position's own value,
+    /// which for the best move IS the value of best play: reading it
+    /// directly keeps the puzzle panel's best-move row consistent with the
+    /// classification baseline instead of a separate search of the best
+    /// move's result that can disagree with it. Mate resolves to 1 (the
+    /// side to move delivers it) or 0.
+    static func sideWinShare(score: Int32, mate: Int32, isWhite: Bool) -> Double? {
+        if mate != 0 { return mate > 0 ? 1 : 0 }
+        let whiteCp = isWhite ? Int(score) : -Int(score)
+        return whiteShare(centipawns: whiteCp)
+    }
+
     /// Win share (0...1) for the side that JUST moved, given the resulting
     /// position's search result — whose side-to-move is the opponent. Mate
     /// scores resolve to 0 or 1 (the mover delivered — or was delivered —

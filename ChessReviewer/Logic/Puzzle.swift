@@ -35,4 +35,13 @@ struct PuzzleRecord: Codable, Identifiable, Equatable {
     var addedAt: Date
     var solvedCount: Int = 0
     var lastSolvedAt: Date? = nil
+    /// The stored analysis's evaluations of the bad move, mover-relative
+    /// and normalized (±9000+ for mates) — the numbers the puzzle was
+    /// generated from. The comparison panel reports the game's move with
+    /// these, so the row always agrees with the analysis that made this a
+    /// puzzle instead of a fresh re-search that can run at a different
+    /// speed and classify the same move differently. Nil on records stored
+    /// before these fields existed (the panel falls back to searching).
+    var evalBeforeCp: Int32? = nil
+    var evalAfterCp: Int32? = nil
 }

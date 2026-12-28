@@ -458,10 +458,32 @@ struct PuzzlePlayView: View {
         evaluate(guess: chosen, puzzle: puzzle, wasBest: matches)
     }
 
+    /// The game's move as the STORED analysis recorded it — SAN,
+    /// classification, and win share from the mover-relative evaluations the
+    /// puzzle was generated from — or nil when the record predates those
+    /// fields (the caller then falls back to searching). Keeping this out of
+    /// the search closure also keeps that closure small enough for the type
+    /// checker.
+    private static func storedGameRow(_ puzzle: PuzzleRecord)
+        -> (san: String, classification: MoveClassification?, win: Double?)? {
+        guard let afterCp = puzzle.evalAfterCp else { return nil }
+        let classification: MoveClassification?
+        switch puzzle.classification.lowercased() {
+        case "blunder": classification = .blunder
+        case "mistake": classification = .mistake
+        default: classification = nil
+        }
+        // evalAfterCp is mover-relative; moverWinShare wants the opponent's
+        // frame, hence the negation.
+        let win = ReviewEval.moverWinShare(afterScore: -afterCp, afterMate: 0,
+                                           moverIsWhite: puzzle.color == "w")
+        return (puzzle.playedSan, classification, win)
+    }
+
     /// Classify the guessed move, the engine's best, and the move played in
     /// the game, each against the same before-position, and compute win
-    /// shares from the player's side. Four searches at the current analysis
-    /// speed, off the main thread; the panel shows a spinner meanwhile.
+    /// shares from the player's side. Searches at the current analysis speed,
+    /// off the main thread; the panel shows a spinner meanwhile.
     private func evaluate(guess: EngineMove, puzzle: PuzzleRecord, wasBest: Bool) {
         let holder = engine
         let movetime = AnalysisSettings.movetimeMs
@@ -505,23 +527,6 @@ struct PuzzlePlayView: View {
             }
 
             let legal = search.legalMovesDetailed()
-            let playedKey = puzzle.playedSan.trimmingCharacters(in: CharacterSet(charactersIn: "+#"))
-            let gameMove = legal.first {
-                $0.san.trimmingCharacters(in: CharacterSet(charactersIn: "+#")) == playedKey
-            }
-
-            let afterGuess = after(guess.uci)
-            // The game's move IS the guess's move whenever the UCI matches
-            // or the SAN matches (a different UCI reaching the same square
-            // — disambiguation or promotion — is the same resulting
-            // position). The same move must read the same in both rows.
-            let sanKey = { (s: String) in s.trimmingCharacters(in: CharacterSet(charactersIn: "+#")) }
-            let gameIsGuess = gameMove.map {
-                $0.uci == guess.uci || sanKey($0.san) == sanKey(guess.san)
-            } ?? false
-            let afterGame = gameIsGuess ? afterGuess : gameMove.flatMap { after($0.uci) }
-            let afterBest = after(before.bestMove)
-            let bestSan = legal.first { $0.uci == before.bestMove }?.san ?? before.bestMove
 
             func classify(_ r: (score: Int32, mate: Int32)?, played: String) -> MoveClassification? {
                 r.map {
@@ -532,6 +537,46 @@ struct PuzzlePlayView: View {
                 }
             }
 
+            let afterGuess = after(guess.uci)
+            let bestSan = legal.first { $0.uci == before.bestMove }?.san ?? before.bestMove
+
+            // The best move's row reads the position's OWN evaluation — the
+            // value of best play — instead of searching the best move's
+            // result separately, which could disagree with it (the reported
+            // 0%-vs-3% inversion) and costs a search.
+            let bestWin = ReviewEval.sideWinShare(score: before.score, mate: before.mate,
+                                                  isWhite: puzzle.color == "w")
+
+            // The game's move comes from the stored analysis that made this
+            // a puzzle whenever the record carries its evaluations: the row
+            // must agree with the analysis, not with a fresh re-search that
+            // can run at a different speed and classify the same move
+            // differently. Fresh searches remain the fallback for records
+            // stored before the evaluations existed.
+            let gameSan: String
+            let gameClassification: MoveClassification?
+            let gameWin: Double?
+            if let stored = Self.storedGameRow(puzzle) {
+                (gameSan, gameClassification, gameWin) = stored
+            } else {
+                let playedKey = puzzle.playedSan.trimmingCharacters(in: CharacterSet(charactersIn: "+#"))
+                let move = legal.first {
+                    $0.san.trimmingCharacters(in: CharacterSet(charactersIn: "+#")) == playedKey
+                }
+                // The game's move IS the guess's move whenever the UCI matches
+                // or the SAN matches (a different UCI reaching the same square
+                // — disambiguation or promotion — is the same resulting
+                // position). The same move must read the same in both rows.
+                let sanKey = { (s: String) in s.trimmingCharacters(in: CharacterSet(charactersIn: "+#")) }
+                let gameIsGuess = move.map {
+                    $0.uci == guess.uci || sanKey($0.san) == sanKey(guess.san)
+                } ?? false
+                let afterGame = gameIsGuess ? afterGuess : move.flatMap { after($0.uci) }
+                gameSan = move?.san ?? puzzle.playedSan
+                gameClassification = move.flatMap { classify(afterGame, played: $0.uci) }
+                gameWin = winShare(afterGame)
+            }
+
             let evaluation = PuzzleEvaluation(
                 wasBest: wasBest,
                 guessSan: guess.san,
@@ -539,10 +584,10 @@ struct PuzzlePlayView: View {
                 guessWin: winShare(afterGuess),
                 bestSan: bestSan,
                 bestUci: before.bestMove,
-                bestWin: winShare(afterBest),
-                gameMoveSan: gameMove?.san ?? puzzle.playedSan,
-                gameClassification: gameMove.flatMap { classify(afterGame, played: $0.uci) },
-                gameWin: winShare(afterGame))
+                bestWin: bestWin,
+                gameMoveSan: gameSan,
+                gameClassification: gameClassification,
+                gameWin: gameWin)
 
             // Spoken feedback (silent when no voice is selected): the same
             // openers as before, now naming the classifications.
@@ -558,8 +603,8 @@ struct PuzzlePlayView: View {
                         spoken += ", \(c.label.lowercased())"
                     }
                     spoken += ". The best move was \(SpeechText.spokenForm(of: bestSan))."
-                    if let gm = gameMove, let gc = evaluation.gameClassification {
-                        spoken += " In your game you played \(SpeechText.spokenForm(of: gm.san)), \(gc.label.lowercased())."
+                    if let gc = evaluation.gameClassification {
+                        spoken += " In your game you played \(SpeechText.spokenForm(of: gameSan)), \(gc.label.lowercased())."
                     }
                 }
                 if let explanation = puzzle.explanation,

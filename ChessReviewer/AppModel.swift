@@ -1127,6 +1127,11 @@ final class AppModel: ObservableObject {
                 // Backfill the explanation too, so records stored before it
                 // existed pick it up on the next rebuild.
                 puzzle.explanation = assessment.explanation
+                // The generating analysis's own evaluations, so the puzzle
+                // panel's "In your game" row reports what the analysis said
+                // rather than re-searching at whatever speed is current.
+                puzzle.evalBeforeCp = assessment.evalBeforeCp
+                puzzle.evalAfterCp = assessment.evalAfterCp
                 // The opponent's move that led to the puzzle position, for
                 // the reveal animation (the bad move is at 1-based `ply`,
                 // so its predecessor is the 0-based index ply-2).

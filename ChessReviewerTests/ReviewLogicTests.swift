@@ -4,6 +4,17 @@ import XCTest
 /// Pure logic extracted from the review screen: evaluation-bar inputs
 /// (`ReviewEval`) and end-of-game wording (`GameEnd`).
 final class ReviewLogicTests: XCTestCase {
+    func testSideWinShare() {
+        // The side to move's own frame: no flip. A +200 for White reads
+        // high for White and low for Black.
+        XCTAssertEqual(ReviewEval.sideWinShare(score: 200, mate: 0, isWhite: true),
+                       ReviewEval.whiteShare(centipawns: 200))
+        XCTAssertLessThan(ReviewEval.sideWinShare(score: 200, mate: 0, isWhite: false) ?? 1, 0.5)
+        // Mate resolves to the extremes: the side to move delivers it.
+        XCTAssertEqual(ReviewEval.sideWinShare(score: 0, mate: 3, isWhite: true), 1)
+        XCTAssertEqual(ReviewEval.sideWinShare(score: 0, mate: -3, isWhite: true), 0)
+    }
+
     func testMoverWinShare() {
         // White just moved into a position the opponent evaluates at -300:
         // White is up material, so the mover's share is high.

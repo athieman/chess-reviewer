@@ -229,7 +229,31 @@ enum SpeechText {
     static func convertingSAN(in text: String) -> String {
         var working = text
 
-        // Pawn captures first ("Axb5" → "ay captures b5"). Uppercase B is
+        // Promotion tokens first ("c1=Q", "bxa8=N+"): they contain the very
+        // shapes the pawn passes below half-match — the quiet-pawn pass
+        // would turn "c1" into "see 1" and leave "=Q" for the voice to read
+        // as "equals Q". Whole tokens go through spokenForm, which phrases
+        // promotions as "promotes to …".
+        let promotionPattern =
+            "(?<![A-Za-z0-9])(?:[a-hA-H]x)?[a-hA-H][1-8]=[QRBNK][+#]?(?![A-Za-z0-9])"
+        if let regex = try? NSRegularExpression(pattern: promotionPattern) {
+            let ns = working as NSString
+            let matches = regex.matches(in: working, range: NSRange(location: 0, length: ns.length))
+            if !matches.isEmpty {
+                var out = ""
+                var cursor = 0
+                for match in matches {
+                    out += ns.substring(with: NSRange(location: cursor,
+                                                      length: match.range.location - cursor))
+                    out += spokenForm(of: ns.substring(with: match.range))
+                    cursor = match.range.location + match.range.length
+                }
+                out += ns.substring(from: cursor)
+                working = out
+            }
+        }
+
+        // Pawn captures next ("Axb5" → "ay captures b5"). Uppercase B is
         // excluded: capitalized it is indistinguishable from the bishop,
         // which the piece pass below reads as such.
         let pawnCapturePattern =

@@ -81,6 +81,26 @@ final class SpeechTextTests: XCTestCase {
         )
     }
 
+    func testConvertingSANPromotionsSaysPromotesTo() {
+        // Regression: a promotion token in prose was half-converted — the
+        // quiet-pawn pass turned "c1" into its letter form and left "=Q",
+        // which the voice read as "equals Q". Whole tokens must come out as
+        // "promotes to …".
+        XCTAssertEqual(
+            SpeechText.convertingSAN(in: "The best move is c1=Q."),
+            "The best move is promotes to Queen on see 1."
+        )
+        XCTAssertEqual(
+            SpeechText.convertingSAN(in: "axb8=N wins the exchange."),
+            "pawn captures bee 8, promotes to Knight wins the exchange."
+        )
+        // A check mark rides along with the promotion.
+        XCTAssertEqual(
+            SpeechText.convertingSAN(in: "c8=Q+ forces it."),
+            "promotes to Queen on see 8, check forces it."
+        )
+    }
+
     func testConvertingSANInProse() {
         XCTAssertEqual(
             SpeechText.convertingSAN(in: "The best move is Nf3 because it develops."),

@@ -383,16 +383,14 @@ struct CaptureChips: View {
             let grouped = grouped
             HStack(spacing: 2) {
                 ForEach(Array(grouped.enumerated()), id: \.offset) { index, piece in
+                    // Only black pieces (dark bodies) need a background to
+                    // read against the dark UI; white pieces are their own
+                    // contrast, and a chip behind them is just noise.
                     ZStack {
-                        // The chip follows the piece: black pieces (dark
-                        // bodies) get a near-white background so they read
-                        // against the dark UI; white pieces keep the subtle
-                        // dark chip, on which a white background would erase
-                        // them.
-                        Circle()
-                            .fill(piece.isUppercase
-                                  ? Color.white.opacity(0.16)
-                                  : Color.white.opacity(0.95))
+                        if !piece.isUppercase {
+                            Circle()
+                                .fill(Color.white.opacity(0.95))
+                        }
                         ChessPieceShape(piece: piece)
                             .padding(2)
                     }

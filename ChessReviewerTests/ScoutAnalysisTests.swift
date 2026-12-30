@@ -23,7 +23,9 @@ final class ScoutAnalysisTests: XCTestCase {
             engineInfo: "test", analyzedAtMs: 0, plies: plies,
             accuracyWhite: accuracyWhite, accuracyBlack: accuracyBlack,
             countsWhite: countsWhite.mapValues { UInt32($0) },
-            countsBlack: countsBlack.mapValues { UInt32($0) })
+            countsBlack: countsBlack.mapValues { UInt32($0) },
+            keyMoments: [],
+            theoryDeviationPly: nil)
     }
 
     func testSummarizeFromOpponentsPerspective() {

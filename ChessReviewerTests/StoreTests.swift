@@ -46,7 +46,9 @@ final class StoreTests: XCTestCase {
                     explanation: nil),
             ],
             accuracyWhite: 98.5, accuracyBlack: 91.25,
-            countsWhite: ["best": 1], countsBlack: [:])
+            countsWhite: ["best": 1], countsBlack: [:],
+            keyMoments: [],
+            theoryDeviationPly: nil)
     }
 
     // MARK: Round-trips

@@ -722,14 +722,47 @@ extension MoveAssessment: Codable {
     }
 }
 
-extension GameAnalysis: Codable {
+extension KeyMoment: Codable {
     private enum CodingKeys: String, CodingKey {
-        case engineInfo, analyzedAtMs, plies, accuracyWhite, accuracyBlack
-        case countsWhite, countsBlack
+        case ply, san, classification, winSwingPct
     }
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
+        // Tolerate unknown classifications from a newer engine build by
+        // throwing; GameAnalysis's decode treats a failed list as empty.
+        self.init(
+            ply: try c.decode(UInt32.self, forKey: .ply),
+            san: try c.decode(String.self, forKey: .san),
+            classification: try c.decode(MoveClassification.self, forKey: .classification),
+            winSwingPct: try c.decode(Double.self, forKey: .winSwingPct)
+        )
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(ply, forKey: .ply)
+        try c.encode(san, forKey: .san)
+        try c.encode(classification, forKey: .classification)
+        try c.encode(winSwingPct, forKey: .winSwingPct)
+    }
+}
+
+extension GameAnalysis: Codable {
+    private enum CodingKeys: String, CodingKey {
+        case engineInfo, analyzedAtMs, plies, accuracyWhite, accuracyBlack
+        case countsWhite, countsBlack
+        case keyMoments, theoryDeviationPly
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        // keyMoments / theoryDeviationPly postdate earlier engine builds:
+        // records stored before them decode with empty defaults rather than
+        // failing (the engine stamp refreshes them anyway). A moments list
+        // carrying an unknown classification key falls back to empty rather
+        // than sinking the whole analysis.
+        let moments = (try? c.decode([KeyMoment].self, forKey: .keyMoments)) ?? []
         self.init(
             engineInfo: try c.decode(String.self, forKey: .engineInfo),
             analyzedAtMs: try c.decode(Int64.self, forKey: .analyzedAtMs),
@@ -737,7 +770,9 @@ extension GameAnalysis: Codable {
             accuracyWhite: try c.decodeIfPresent(Double.self, forKey: .accuracyWhite),
             accuracyBlack: try c.decodeIfPresent(Double.self, forKey: .accuracyBlack),
             countsWhite: try c.decode([String: UInt32].self, forKey: .countsWhite),
-            countsBlack: try c.decode([String: UInt32].self, forKey: .countsBlack)
+            countsBlack: try c.decode([String: UInt32].self, forKey: .countsBlack),
+            keyMoments: moments,
+            theoryDeviationPly: try c.decodeIfPresent(UInt32.self, forKey: .theoryDeviationPly)
         )
     }
 
@@ -750,6 +785,8 @@ extension GameAnalysis: Codable {
         try c.encodeIfPresent(accuracyBlack, forKey: .accuracyBlack)
         try c.encode(countsWhite, forKey: .countsWhite)
         try c.encode(countsBlack, forKey: .countsBlack)
+        try c.encode(keyMoments, forKey: .keyMoments)
+        try c.encodeIfPresent(theoryDeviationPly, forKey: .theoryDeviationPly)
     }
 }
 /// Launch-path timing logs (category "startup"): how long the game library

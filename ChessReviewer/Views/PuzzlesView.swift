@@ -199,6 +199,35 @@ struct PuzzlePlayView: View {
     /// the "Your move" caption and spoken); nil once they select again.
     @State private var illegalMoveMessage: String? = nil
 
+    // MARK: Post-puzzle analysis state
+
+    /// One explored step of the post-puzzle analysis line: the position
+    /// AFTER this move, its search result (side-to-move frame), the engine's
+    /// best move there, and how THIS move classified against its parent.
+    private struct PostStep: Identifiable {
+        let id = UUID()
+        let uci: String
+        let san: String
+        let fen: String
+        let score: Int32
+        let mate: Int32
+        let bestUci: String
+        let bestSan: String?
+        let classification: MoveClassification?
+    }
+
+    /// The position after the guessed move: set when the analysis mode is
+    /// entered, nil when the puzzle board is showing. The analysis line
+    /// starts with the guess itself as step one.
+    @State private var postRootFen: String? = nil
+    @State private var postLine: [PostStep] = []
+    @State private var postLoading = false
+    @State private var postAnalysisFailed = false
+
+    /// Whether the post-puzzle analysis is on screen (entered, loading, or
+    /// showing a line).
+    private var analyzingPost: Bool { postRootFen != nil }
+
     /// The reveal sequence: a puzzle opens on the position BEFORE the
     /// opponent's preceding move, waits 300 ms, slides that move in, then
     /// hands the board over with the move's squares highlighted. Puzzles
@@ -218,6 +247,9 @@ struct PuzzlePlayView: View {
     private struct PuzzleEvaluation {
         let wasBest: Bool
         let guessSan: String
+        /// The guess's UCI — the post-puzzle analysis replays it onto the
+        /// board to reach the position worth analyzing.
+        let guessUci: String
         let guessClassification: MoveClassification?
         let guessWin: Double?
         let bestSan: String
@@ -250,20 +282,33 @@ struct PuzzlePlayView: View {
                     captureStrip(color: puzzle.color == "b" ? "w" : "b")
 
                     BoardView(
-                        fen: boardFen(puzzle),
+                        fen: postLine.last?.fen ?? postRootFen ?? boardFen(puzzle),
                         flipped: puzzle.color == "b",
-                        lastMove: revealPhase == .ready ? lastMoveSquares(puzzle) : nil,
+                        lastMove: analyzingPost
+                            ? postLastMoveSquares
+                            : (revealPhase == .ready ? lastMoveSquares(puzzle) : nil),
                         selectedSquare: selectedSquare,
                         legalTargets: legalTargets,
-                        arrow: bestMoveArrow(puzzle),
-                        interactive: outcome == nil && revealPhase == .ready,
-                        onSquareTap: handleTap,
-                        onSquareDrag: handleDrag,
+                        arrow: analyzingPost ? postBestArrow : bestMoveArrow(puzzle),
+                        interactive: analyzingPost
+                            ? !postLoading
+                            : (outcome == nil && revealPhase == .ready),
+                        onSquareTap: { square in
+                            if analyzingPost { postTap(square) } else { handleTap(square) }
+                        },
+                        onSquareDrag: { from, to in
+                            if analyzingPost { postDrag(from, to) } else { handleDrag(from, to) }
+                        },
                         slidingPiece: revealPhase == .sliding
                             ? slideInfo(puzzle) : nil)
                         .aspectRatio(1, contentMode: .fit)
 
                     captureStrip(color: puzzle.color == "b" ? "b" : "w")
+
+                    if analyzingPost {
+                        postAnalysisBar
+                        postLineStrip
+                    }
 
                     outcomePanel(puzzle)
 
@@ -528,7 +573,8 @@ struct PuzzlePlayView: View {
                 // Engine unavailable: name the three moves, classify nothing.
                 await MainActor.run {
                     outcome = .done(PuzzleEvaluation(
-                        wasBest: wasBest, guessSan: guess.san, guessClassification: nil, guessWin: nil,
+                        wasBest: wasBest, guessSan: guess.san, guessUci: guess.uci,
+                        guessClassification: nil, guessWin: nil,
                         bestSan: puzzle.bestSan, bestUci: puzzle.bestUci, bestWin: nil,
                         gameMoveSan: puzzle.playedSan, gameClassification: nil, gameWin: nil))
                 }
@@ -617,6 +663,7 @@ struct PuzzlePlayView: View {
             let evaluation = PuzzleEvaluation(
                 wasBest: wasBest,
                 guessSan: guess.san,
+                guessUci: guess.uci,
                 guessClassification: guessClassification,
                 guessWin: guessWin,
                 bestSan: bestSan,
@@ -672,6 +719,12 @@ struct PuzzlePlayView: View {
                             .font(.subheadline.weight(.semibold))
                             .foregroundStyle(.green)
                         Spacer()
+                        if !analyzingPost {
+                            Button("Analyze position") {
+                                startPostAnalysis(puzzle: puzzle, evaluation: evaluation)
+                            }
+                            .accessibilityIdentifier("analyze-position")
+                        }
                         Button("Next") { advance() }
                             .buttonStyle(.borderedProminent)
                     }
@@ -683,6 +736,12 @@ struct PuzzlePlayView: View {
                             classificationChip(classification)
                         }
                         Spacer()
+                        if !analyzingPost {
+                            Button("Analyze position") {
+                                startPostAnalysis(puzzle: puzzle, evaluation: evaluation)
+                            }
+                            .accessibilityIdentifier("analyze-position")
+                        }
                         Button("Next") { advance() }
                             .buttonStyle(.borderedProminent)
                     }
@@ -746,9 +805,260 @@ struct PuzzlePlayView: View {
         }
     }
 
+    // MARK: Post-puzzle analysis
+
+    /// Enter analysis mode on the position AFTER the guessed move: the
+    /// guess is replayed onto the board, the resulting position is searched
+    /// at the current analysis speed, and exploration continues from there.
+    private func startPostAnalysis(puzzle: PuzzleRecord, evaluation: PuzzleEvaluation) {
+        guard postRootFen == nil else { return }
+        try? engine.borrowing().setFen(fen: puzzle.fen)
+        guard (try? engine.borrowing().makeMove(uci: evaluation.guessUci)) != nil else { return }
+        let root = engine.borrowing().getFen()
+        postRootFen = root
+        postLoading = true
+        postAnalysisFailed = false
+        selectedSquare = nil
+        legalTargets = []
+        let holder = engine
+        let movetime = AnalysisSettings.movetimeMs
+        Task.detached(priority: .userInitiated) {
+            let result = Self.searchPosition(holder, fen: root, movetime: movetime)
+            await MainActor.run {
+                postLoading = false
+                if let result {
+                    // Step one IS the guess: classified with the verdict the
+                    // result panel already showed, so one move never carries
+                    // two classifications.
+                    postLine = [PostStep(
+                        uci: evaluation.guessUci, san: evaluation.guessSan, fen: root,
+                        score: result.score, mate: result.mate,
+                        bestUci: result.bestUci, bestSan: result.bestSan,
+                        classification: evaluation.guessClassification)]
+                } else {
+                    postAnalysisFailed = true
+                }
+            }
+        }
+    }
+
+    /// Leave analysis mode: the board returns to the puzzle position and
+    /// the result panel to the front.
+    private func exitPostAnalysis() {
+        postRootFen = nil
+        postLine = []
+        postLoading = false
+        postAnalysisFailed = false
+        selectedSquare = nil
+        legalTargets = []
+    }
+
+    /// One blocking search of a position at the current analysis speed.
+    private static func searchPosition(
+        _ holder: LazyChessEngine, fen: String, movetime: UInt64
+    ) -> (score: Int32, mate: Int32, bestUci: String, bestSan: String?)? {
+        let search = holder.borrowing()
+        guard (try? search.setFen(fen: fen)) != nil else { return nil }
+        let limits = SearchLimits(depth: 0, movetimeMs: movetime, softNodes: 0, hardNodes: 0)
+        guard let result = try? search.analyze(limits: limits), !result.bestMove.isEmpty else {
+            return nil
+        }
+        let bestSan = search.legalMovesDetailed().first { $0.uci == result.bestMove }?.san
+        return (result.score, result.mate, result.bestMove, bestSan)
+    }
+
+    /// The position currently on the analysis board (the line's head, or
+    /// the root while the first search runs).
+    private var postCurrentFen: String? { postLine.last?.fen ?? postRootFen }
+
+    private var postLastMoveSquares: (from: String, to: String)? {
+        guard let uci = postLine.last?.uci, uci.count >= 4 else { return nil }
+        return (String(uci.prefix(2)), String(uci.suffix(2)))
+    }
+
+    private var postBestArrow: (from: String, to: String)? {
+        guard !postLoading, let best = postLine.last?.bestUci, best.count >= 4 else { return nil }
+        return (String(best.prefix(2)), String(best.dropFirst(2).prefix(2)))
+    }
+
+    /// Tap interaction inside the analysis: select a piece, then play to a
+    /// highlighted target — the review board's semantics, on the analysis
+    /// position.
+    private func postTap(_ square: String) {
+        guard let fen = postCurrentFen else { return }
+        try? engine.borrowing().setFen(fen: fen)
+        let legal = engine.borrowing().legalMovesDetailed()
+        if selectedSquare == nil {
+            let moves = legal.filter { $0.uci.hasPrefix(square) }
+            guard !moves.isEmpty else { return }
+            selectedSquare = square
+            legalTargets = moves.map { String($0.uci.dropFirst(2)) }
+            return
+        }
+        guard let target = legalTargets.first(where: { $0 == square || $0.hasPrefix(square) }),
+              let from = selectedSquare,
+              let chosen = legal.first(where: { $0.uci.hasPrefix(from + target) }) else {
+            selectedSquare = nil
+            legalTargets = []
+            return
+        }
+        playPostMove(chosen, fromFen: fen)
+    }
+
+    /// Drag interaction inside the analysis: the drop must complete a legal
+    /// move from the dragged square.
+    private func postDrag(_ from: String, _ to: String) {
+        guard let fen = postCurrentFen else { return }
+        try? engine.borrowing().setFen(fen: fen)
+        let legal = engine.borrowing().legalMovesDetailed()
+        guard let chosen = legal.first(where: { $0.uci.hasPrefix(from + to) }) else {
+            selectedSquare = nil
+            legalTargets = []
+            return
+        }
+        playPostMove(chosen, fromFen: fen)
+    }
+
+    /// Play an explored move in the analysis: search the child position,
+    /// classify the move against its parent exactly like the review's
+    /// exploration, and extend the line.
+    private func playPostMove(_ move: EngineMove, fromFen: String) {
+        selectedSquare = nil
+        legalTargets = []
+        let parent = postLine.last
+        try? engine.borrowing().setFen(fen: fromFen)
+        guard (try? engine.borrowing().makeMove(uci: move.uci)) != nil else { return }
+        let childFen = engine.borrowing().getFen()
+        postLoading = true
+        let holder = engine
+        let movetime = AnalysisSettings.movetimeMs
+        let parentScore = parent?.score
+        let parentMate = parent?.mate
+        let parentBest = parent?.bestUci
+        Task.detached(priority: .userInitiated) {
+            let result = Self.searchPosition(holder, fen: childFen, movetime: movetime)
+            await MainActor.run {
+                postLoading = false
+                guard let result else {
+                    postAnalysisFailed = true
+                    return
+                }
+                let classification: MoveClassification? = parentScore.flatMap { ps in
+                    classifyExploredMove(
+                        beforeScore: ps, beforeMate: parentMate ?? 0,
+                        afterScore: result.score, afterMate: result.mate,
+                        beforeBest: parentBest ?? "", played: move.uci)
+                }
+                postLine.append(PostStep(
+                    uci: move.uci, san: move.san, fen: childFen,
+                    score: result.score, mate: result.mate,
+                    bestUci: result.bestUci, bestSan: result.bestSan,
+                    classification: classification))
+            }
+        }
+    }
+
+    /// The analysis bar: eval + win share (from the player's side) + the
+    /// engine's best move, or the loading/failure state.
+    private var postAnalysisBar: some View {
+        HStack(spacing: 8) {
+            if postLoading {
+                ProgressView().controlSize(.small)
+                Text("Analyzing…")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+            } else if postAnalysisFailed {
+                Text("Analysis unavailable")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+            } else if let step = postLine.last {
+                Text(engineLine(step))
+                    .font(.subheadline.monospacedDigit())
+            }
+            Spacer()
+            Button("Back to result") {
+                exitPostAnalysis()
+            }
+            .font(.caption)
+            .accessibilityIdentifier("exit-post-analysis")
+        }
+        .frame(maxWidth: .infinity)
+    }
+
+    /// The explored line as tappable chips: the guess first, then each
+    /// continuation, classified. Tapping a chip truncates the line there.
+    private var postLineStrip: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 6) {
+                ForEach(Array(postLine.enumerated()), id: \.element.id) { idx, step in
+                    Button {
+                        selectedSquare = nil
+                        legalTargets = []
+                        postLine = Array(postLine.prefix(idx + 1))
+                    } label: {
+                        HStack(spacing: 4) {
+                            Text(step.san)
+                                .font(.caption.weight(.medium))
+                            if let classification = step.classification {
+                                classificationChip(classification)
+                            }
+                        }
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 4)
+                        .background(
+                            idx == postLine.count - 1
+                                ? Color.accentColor.opacity(0.18)
+                                : Color.white.opacity(0.06),
+                            in: Capsule())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("post-step-\(idx)")
+                }
+            }
+        }
+    }
+
+    /// "Mate in 3" / "+1.4 · Win 78% · Best Qd5" for the analysis bar.
+    private func engineLine(_ step: PostStep) -> String {
+        let scoreText: String
+        if step.mate != 0 {
+            scoreText = "Mate in \(abs(Int(step.mate)))"
+        } else {
+            scoreText = String(format: "%+.1f", Double(step.score) / 100)
+        }
+        var text = scoreText
+        if let win = playerWinShare(step) {
+            text += " · Win \(Int((win * 100).rounded()))%"
+        }
+        if let best = step.bestSan, !best.isEmpty {
+            text += " · Best \(best)"
+        }
+        return text
+    }
+
+    /// Win share (0...1) for the PLAYER's side from a step's search result,
+    /// which is framed from the position's side to move. Mirrors the eval
+    /// bar's frame arithmetic without pulling in the review's assessment
+    /// plumbing.
+    private func playerWinShare(_ step: PostStep) -> Double? {
+        let fields = step.fen.split(separator: " ")
+        let stmIsWhite = fields.count < 2 || fields[1] == "w"
+        let playerIsWhite = (puzzle?.color ?? "w") == "w"
+        let whiteShare: Double
+        if step.mate != 0 {
+            let stmMates = step.mate > 0
+            whiteShare = stmIsWhite ? (stmMates ? 1 : 0) : (stmMates ? 0 : 1)
+        } else {
+            whiteShare = ReviewEval.sideWinShare(
+                score: stmIsWhite ? step.score : -step.score, mate: 0) ?? 0.5
+        }
+        return stmIsWhite == playerIsWhite ? whiteShare : 1 - whiteShare
+    }
+
     private func advance() {
         index += 1
         illegalMoveMessage = nil
+        exitPostAnalysis()
         prepareBoard()
     }
 }

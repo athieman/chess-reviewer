@@ -99,6 +99,8 @@ private extension GameRecord {
             accuracyWhite: nil,
             accuracyBlack: nil,
             countsWhite: [:],
-            countsBlack: [:])
+            countsBlack: [:],
+            keyMoments: [],
+            theoryDeviationPly: nil)
     }
 }

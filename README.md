@@ -84,7 +84,7 @@ polite pacing of a 100 ms pause per 10 games.
 
 Two test targets:
 
-- **ChessReviewerTests** (131 tests) — pure logic: capture walking (en
+- **ChessReviewerTests** (185 tests) — pure logic: capture walking (en
   passant both sides, promotion captures, castling, sorting), SAN → speech
   conversions, opening classification and repertoire grouping from the
   player's perspective, evaluation-bar maths, end-of-game wording, export
@@ -120,9 +120,10 @@ run notices. `ci/com.chessanalyzer.nightly-tests.plist` is a LaunchAgent
 template that schedules it nightly at 03:00 (install instructions in the
 file's comment; results land in `~/Library/Logs/ChessReviewerTests.log`).
 
-The engine's own Rust suite (`cargo test` in the engine repo, ~110 tests)
-runs in GitHub CI on every push (`.github/workflows/ci.yml`); this repo's
-workflow builds the engine and runs both test targets on every push.
+The engine's own Rust suite (`cargo test` in the engine repo, ~125 tests
+including the golden-file classification snapshots) runs in GitHub CI on
+every push (`.github/workflows/ci.yml`); this repo's workflow builds the
+engine and runs both test targets on every push.
 
 ## Deploying
 
@@ -167,10 +168,11 @@ counts and timings.
 ## Updating the engine
 
 After changing the engine repo, either re-run `./setup.sh` (full rebuild +
-project regeneration) or, from the engine repo, `make ios-app` (rebuild +
-sync the framework and bindings here without touching the Xcode project).
-Then rebuild the app. Stored analyses from the previous engine build are
-invalidated automatically — the engine embeds a build fingerprint — so no
+project regeneration) or, from the engine repo, `sh shim/package_ios.sh`
+(rebuild the XCFramework + bindings; then copy the artifacts from
+`target/ios/` into `Frameworks/` as `setup.sh` does). Then rebuild the app.
+Stored analyses from the previous engine build are invalidated
+automatically — the engine embeds a build fingerprint — so no
 manual cache clearing is needed.
 
 ## Architecture
@@ -203,6 +205,32 @@ classification, explanations), unit-tested in the engine's Rust test suite.
 
 ## What's new
 
+- **Post-puzzle analysis** — after guessing a puzzle, "Analyze position"
+  plays your move onto the board and opens an analysis of the resulting
+  position: engine eval, your win share, and the engine's best move (arrow
+  included). Keep exploring from there — every continuation is classified
+  like the review's explore line — and tap any chip to jump back in the line.
+- **Brilliant gallery** — every brilliant move you've played across your
+  analyzed games, newest first, each with the engine's explanation of why
+  the sacrifice was sound. Tapping one opens that game's review parked on
+  the moment. Account page → Brilliant.
+- **Key moments** — the review ranks a game's decisive moves by win-
+  probability swing (not raw centipawns): a chip strip under the move strip,
+  each chip jumping to its moment. Inaccuracies, mistakes, blunders, and
+  brilliants qualify; book moves and noise never do.
+- **Coach tab** — your own games, aggregated: mistake-and-blunder rates by
+  phase, time control, and opening family, plus a recent-vs-older trend and
+  plain-language insights ("your endgames are your loosest phase…"). Account
+  page → Coach.
+- **Practice any moment** — the graduation-cap button on the move banner
+  starts the training quiz on the position before the move you're viewing —
+  drill a brilliant, an inaccuracy, or any judged move on demand.
+- **Opening deviations** — the review marks the game's first move played out
+  of book from a theory position ("Left book at 12.…"), tappable to jump.
+- **Win-proportion accuracy** — per-side accuracy now measures the win
+  probability thrown away per move (chess.com-style), so a 150cp slip from a
+  winning position reads as the smaller error it is. Per-move icons stay
+  centipawn-based.
 - **PGN import** — analyze games from any PGN file (a friend's games, a
   bulk export, a famous game); content-hashed ids make re-imports replace
   rather than duplicate. Imported games live under their own "Imported
@@ -242,8 +270,13 @@ classification, explanations), unit-tested in the engine's Rust test suite.
 - **Classification/accuracy** are chess.com-*style* approximations: the
   exact bands and accuracy formula chess.com uses are not public. Bands and
   the accuracy curve live in the engine's `src/analysis/classification.rs`
-  and are documented there. "Brilliant" is approximated (a quiet engine-best
-  move that sacrifices material while the position stays sound).
+  and are documented there; the engine's golden-file suite
+  (`tests/goldens/`) pins classification behaviour against threshold
+  changes. Per-side accuracy is win-proportion based; per-move icons are
+  centipawn-loss based. "Brilliant" is approximated (a quiet engine-best
+  move that sacrifices a piece or more, stays clearly ahead after the
+  opponent's best reply, and beats the position's second-best move by a real
+  margin, so the sacrifice was necessary rather than a preference).
 - **Book moves** are detected by the engine's embedded opening book
   (`src/analysis/book.rs`); they are labeled Book and excluded from
   accuracy, like chess.com.

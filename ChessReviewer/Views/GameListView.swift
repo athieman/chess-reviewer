@@ -164,8 +164,10 @@ struct GameListView: View {
     private enum AccountTab: String, CaseIterable, Identifiable {
         case analyze = "Analyze All"
         case puzzles = "Puzzles"
+        case brilliant = "Brilliant"
         case repertoire = "Repertoire"
         case stats = "Stats"
+        case coach = "Coach"
 
         var id: String { rawValue }
 
@@ -173,8 +175,10 @@ struct GameListView: View {
             switch self {
             case .analyze: return "sparkles"
             case .puzzles: return "puzzlepiece"
+            case .brilliant: return "wand.and.stars"
             case .repertoire: return "list.bullet.rectangle"
             case .stats: return "chart.bar"
+            case .coach: return "lightbulb"
             }
         }
     }
@@ -186,8 +190,10 @@ struct GameListView: View {
                 switch activeTab {
                 case .analyze: AnalyzeAllView(profile: profile)
                 case .puzzles: PuzzlesView(profile: profile)
+                case .brilliant: BrilliantMovesView(profile: profile)
                 case .repertoire: RepertoireView(profile: profile)
                 case .stats: StatsView(profile: profile)
+                case .coach: CoachView(profile: profile)
                 }
             } else {
                 gamesList

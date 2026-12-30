@@ -9,6 +9,10 @@ struct GameReviewView: View {
     let game: GameRecord
     let profile: PlayerProfile
 
+    /// 1-based ply to open the review on (the Brilliant gallery deep-links
+    /// to a moment). Nil or out-of-range starts at the beginning.
+    var initialPly: Int? = nil
+
     @State private var replay: ReplayOutcome?
     @State private var replayError: String?
     @State private var ply = 0
@@ -277,6 +281,8 @@ struct GameReviewView: View {
                             }
                             if displayedAnalysis != nil {
                                 MoveBadgeLegend()
+                                theoryDeviationRow
+                                keyMomentsPanel
                             }
                             moveStrip
                             transport
@@ -308,6 +314,8 @@ struct GameReviewView: View {
                     }
                     if displayedAnalysis != nil {
                         MoveBadgeLegend()
+                        theoryDeviationRow
+                        keyMomentsPanel
                     }
                     moveStrip
                     transport
@@ -658,6 +666,20 @@ struct GameReviewView: View {
                 Text(assessment.san)
                     .font(.headline)
                 ClassificationChip(classification: assessment.classification)
+                // Drill THIS position: same quiz as an auto-pause, on demand.
+                if training == nil, let classification = assessment.classification,
+                   classification != .book, linePly == nil {
+                    Button {
+                        startPractice(at: Int(assessment.ply))
+                    } label: {
+                        Image(systemName: "graduationcap")
+                            .font(.body)
+                    }
+                    .buttonStyle(.plain)
+                    .foregroundStyle(Color.accentColor)
+                    .accessibilityIdentifier("practice-this-position")
+                    .accessibilityLabel("Practice this position")
+                }
             } else {
                 Text(ply == 0 ? "Start of game" : "Move \(ply)")
                     .font(.subheadline)
@@ -827,6 +849,11 @@ struct GameReviewView: View {
             replay = ReplayOutcome(moves: outcome.moves, fens: outcome.fens, errorMessage: outcome.errorMessage)
             replayError = outcome.errorMessage
             capturePrefixes = CaptureSummarizer.prefixSummaries(moves: outcome.moves, fens: outcome.fens)
+            // Deep-linked entry (e.g. from the Brilliant gallery): park on
+            // the requested moment once the replay exists to clamp against.
+            if let initialPly {
+                ply = max(0, min(initialPly, outcome.moves.count))
+            }
         }
     }
 
@@ -954,6 +981,109 @@ struct GameReviewView: View {
         switch analysisState {
         case .running: return false
         case .none, .complete, .failed: return true
+        }
+    }
+
+    // MARK: Key moments & theory deviation
+
+    /// The engine's ranked decisive moves: win-probability swing, not raw
+    /// centipawns, decides what makes the list. Tapping a chip jumps the
+    /// review to that moment.
+    @ViewBuilder
+    private var keyMomentsPanel: some View {
+        let moments = displayedAnalysis?.keyMoments ?? []
+        if !moments.isEmpty {
+            VStack(alignment: .leading, spacing: 6) {
+                Text("Key moments")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.secondary)
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 8) {
+                        ForEach(Array(moments.enumerated()), id: \.offset) { _, moment in
+                            keyMomentChip(moment)
+                        }
+                    }
+                    .padding(.vertical, 2)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .accessibilityIdentifier("key-moments-panel")
+        }
+    }
+
+    private func keyMomentChip(_ moment: KeyMoment) -> some View {
+        Button {
+            jump(to: Int(moment.ply))
+        } label: {
+            VStack(alignment: .leading, spacing: 3) {
+                HStack(spacing: 5) {
+                    Text(plyLabel(Int(moment.ply)))
+                        .font(.caption2.monospacedDigit())
+                        .foregroundStyle(.secondary)
+                    Text(moment.san)
+                        .font(.subheadline.weight(.semibold))
+                    ClassificationChip(classification: moment.classification, compact: true)
+                }
+                Text(String(format: "%+.0f%% win", moment.winSwingPct))
+                    .font(.caption2.monospacedDigit())
+                    .foregroundStyle(moment.winSwingPct >= 0 ? .green : .red)
+            }
+            .padding(.horizontal, 10)
+            .padding(.vertical, 6)
+            .background(Color.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 10))
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("key-moment-\(moment.ply)")
+    }
+
+    /// "Left book at move N…" — the game's first out-of-book move from a
+    /// theory position, tappable to jump straight there.
+    @ViewBuilder
+    private var theoryDeviationRow: some View {
+        if let devPly = displayedAnalysis?.theoryDeviationPly,
+           devPly >= 1, Int(devPly) <= moves.count {
+            Button {
+                jump(to: Int(devPly))
+            } label: {
+                HStack(spacing: 5) {
+                    Image(systemName: "book")
+                        .font(.caption)
+                    Text("Left book at \(plyLabel(Int(devPly)))")
+                        .font(.caption)
+                }
+                .foregroundStyle(.secondary)
+            }
+            .buttonStyle(.plain)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .accessibilityIdentifier("theory-deviation")
+        }
+    }
+
+    // MARK: Practice from a moment
+
+    /// Start a training-style quiz on the position BEFORE the given ply — the
+    /// same mechanics as an auto-pause on a bad move, but user-initiated from
+    /// the move banner, so any judged move (or even a brilliant) can be
+    /// drilled on demand.
+    private func startPractice(at targetPly: Int) {
+        guard targetPly >= 1, targetPly <= moves.count,
+              assessment(at: targetPly) != nil,
+              training == nil else { return }
+        SpeechManager.shared.stop()
+        autoPlayTask?.cancel()
+        autoPlaying = false
+        selectedSquare = nil
+        legalTargets = []
+        pendingPromotion = nil
+        linePly = nil
+        celebrate = false
+        // Mark the move practiced so the auto-pause does not re-trigger it
+        // when playback walks through again.
+        trainedPlies.insert(targetPly)
+        ply = max(0, min(targetPly - 1, moves.count))
+        training = TrainingSession(ply: targetPly)
+        if let assessment = assessment(at: targetPly) {
+            speakTrainingQuestion(assessment)
         }
     }
 

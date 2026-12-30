@@ -84,7 +84,7 @@ polite pacing of a 100 ms pause per 10 games.
 
 Two test targets:
 
-- **ChessReviewerTests** (185 tests) — pure logic: capture walking (en
+- **ChessReviewerTests** (179 tests) — pure logic: capture walking (en
   passant both sides, promotion captures, castling, sorting), SAN → speech
   conversions, opening classification and repertoire grouping from the
   player's perspective, evaluation-bar maths, end-of-game wording, export
@@ -218,10 +218,6 @@ classification, explanations), unit-tested in the engine's Rust test suite.
   probability swing (not raw centipawns): a chip strip under the move strip,
   each chip jumping to its moment. Inaccuracies, mistakes, blunders, and
   brilliants qualify; book moves and noise never do.
-- **Coach tab** — your own games, aggregated: mistake-and-blunder rates by
-  phase, time control, and opening family, plus a recent-vs-older trend and
-  plain-language insights ("your endgames are your loosest phase…"). Account
-  page → Coach.
 - **Practice any moment** — the graduation-cap button on the move banner
   starts the training quiz on the position before the move you're viewing —
   drill a brilliant, an inaccuracy, or any judged move on demand.

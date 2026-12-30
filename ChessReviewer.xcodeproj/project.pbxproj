@@ -60,7 +60,6 @@
 		ACB4ABE4DFBA3201556F48AD /* SpeechService.swift in Sources */ = {isa = PBXBuildFile; fileRef = D5B9D7207F0473DE7FCB846F /* SpeechService.swift */; };
 		B1C2DEAA86EDFD233FE3F92A /* ScoutingView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F81AE43F96F375AD5D55E7A0 /* ScoutingView.swift */; };
 		B26D59327FB87D5432F8E20E /* ReviewLogicTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 94314E5E3FDF5F7C15BA5C55 /* ReviewLogicTests.swift */; };
-		B4BE4A0E44098B8B42046CD5 /* CoachAnalysisTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C58147820D60C91A9A6D4A40 /* CoachAnalysisTests.swift */; };
 		B6B86F703AF8A34390C85526 /* TimeControlCategoryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = BE300E89F390071208BCD598 /* TimeControlCategoryTests.swift */; };
 		B975CB4E98E4E359E8ECC0DC /* OpeningNames.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3816DC3B045D0AB42EDE334D /* OpeningNames.swift */; };
 		B9B9097BE9DB9E8AD8F397EC /* LichessService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 82206381A0C18EBC7EAAE0B6 /* LichessService.swift */; };
@@ -70,9 +69,7 @@
 		C256B11F1D2A92A298DB04EB /* AboutView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4345DEEF92C793464484C8CF /* AboutView.swift */; };
 		C640D755D180306898740774 /* RepertoireView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4380638002FB99F937F17349 /* RepertoireView.swift */; };
 		D3BF659C3D88E3A3EE505738 /* AnalyzeAllView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8441BCCDD6217D0C65D68C1B /* AnalyzeAllView.swift */; };
-		D41699E20915B38F53B99511 /* CoachView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1F3839F2A888F3314174D14B /* CoachView.swift */; };
 		DB0889FB725AD541E45CC4EA /* GameReviewTrainingPanel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 956483B6148D8E424DD1CE66 /* GameReviewTrainingPanel.swift */; };
-		DE40A651E50C220FCF5AB295 /* CoachAnalysis.swift in Sources */ = {isa = PBXBuildFile; fileRef = 89C61D5F96BCCE2FBC98DC19 /* CoachAnalysis.swift */; };
 		DE5056947AC3CA7997C8F82A /* ScoutAnalysisTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 146469E28D981FCE08303331 /* ScoutAnalysisTests.swift */; };
 		E424A6D542E6219450B338A0 /* AppModelTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = ABB067C2886CE1392CF95F2E /* AppModelTests.swift */; };
 		E57246F3B5134241ECECB496 /* UserJourneyTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F4FB2FC6E0CA6F1DAB4F2044 /* UserJourneyTests.swift */; };
@@ -121,7 +118,6 @@
 		1996398222965E9AD4A3248F /* TimeControlCategory.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TimeControlCategory.swift; sourceTree = "<group>"; };
 		1CB29A73949EC675BF6C17B9 /* pawn.svg */ = {isa = PBXFileReference; path = pawn.svg; sourceTree = "<group>"; };
 		1E8C168C72DBC233FB1C4AE9 /* MockURLProtocol.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MockURLProtocol.swift; sourceTree = "<group>"; };
-		1F3839F2A888F3314174D14B /* CoachView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CoachView.swift; sourceTree = "<group>"; };
 		234C72E7A928D565E6FE5FF0 /* OpeningFamilies.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OpeningFamilies.swift; sourceTree = "<group>"; };
 		296A6DD88EFC60411BAFA51B /* PGNFileImportTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PGNFileImportTests.swift; sourceTree = "<group>"; };
 		2D0F99E31B1F9D87C51A9008 /* LibraryMemoryTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LibraryMemoryTests.swift; sourceTree = "<group>"; };
@@ -157,7 +153,6 @@
 		8441BCCDD6217D0C65D68C1B /* AnalyzeAllView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AnalyzeAllView.swift; sourceTree = "<group>"; };
 		87625C76667446A74A85CA2C /* LichessServiceTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LichessServiceTests.swift; sourceTree = "<group>"; };
 		882E9608F0B9B74D9F52741C /* StatsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StatsView.swift; sourceTree = "<group>"; };
-		89C61D5F96BCCE2FBC98DC19 /* CoachAnalysis.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CoachAnalysis.swift; sourceTree = "<group>"; };
 		8D688EFAADC6D805037AF239 /* CaptureSummarizer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CaptureSummarizer.swift; sourceTree = "<group>"; };
 		8D9B47F6B79543B09EB0FB3E /* IllegalMoveExplanation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IllegalMoveExplanation.swift; sourceTree = "<group>"; };
 		8F9FE4D104D737A2C38B2080 /* carlsen-nakamura.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = "carlsen-nakamura.json"; sourceTree = "<group>"; };
@@ -175,7 +170,6 @@
 		BE80E7814D5322B6069404E1 /* OpeningNamesTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OpeningNamesTests.swift; sourceTree = "<group>"; };
 		BF8CC12E13FC012774A8F63F /* ClassificationLegend.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClassificationLegend.swift; sourceTree = "<group>"; };
 		C4220D1981B7AEF539F3DE0B /* GameEnd.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GameEnd.swift; sourceTree = "<group>"; };
-		C58147820D60C91A9A6D4A40 /* CoachAnalysisTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CoachAnalysisTests.swift; sourceTree = "<group>"; };
 		C61C79DA7046670A7A754101 /* ExportBuilderTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ExportBuilderTests.swift; sourceTree = "<group>"; };
 		C8E70B6C8D9B60302C7DF4A9 /* bishop.svg */ = {isa = PBXFileReference; path = bishop.svg; sourceTree = "<group>"; };
 		CA0208A31BC5C063B82F032D /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
@@ -220,7 +214,6 @@
 			children = (
 				153FB056BE5FE6D8DAE6E3BA /* BrilliantMoves.swift */,
 				8D688EFAADC6D805037AF239 /* CaptureSummarizer.swift */,
-				89C61D5F96BCCE2FBC98DC19 /* CoachAnalysis.swift */,
 				D8965EA28B32843138A40D56 /* EnginePool.swift */,
 				54A8A3BEF63ABE7B5DA15055 /* ExportBuilder.swift */,
 				C4220D1981B7AEF539F3DE0B /* GameEnd.swift */,
@@ -298,7 +291,6 @@
 				430062E203722EBFC4A7C277 /* BrilliantMovesView.swift */,
 				14DA1FFFA2542BDFCF9D86BE /* ChessPieceShape.swift */,
 				BF8CC12E13FC012774A8F63F /* ClassificationLegend.swift */,
-				1F3839F2A888F3314174D14B /* CoachView.swift */,
 				42F9FE8697E8C3FDFFBA70EC /* Components.swift */,
 				98AD145BA0FA69D1E4A95AF4 /* GameListView.swift */,
 				F0156BC00563FADFC80E1256 /* GameReviewView.swift */,
@@ -332,7 +324,6 @@
 				F969A3F87F6AF7E161C5CA95 /* BrilliantMovesTests.swift */,
 				4933148FBE00F6D6A1BDAD81 /* CaptureSummarizerTests.swift */,
 				3E61FFF013D92E807B183102 /* ChessComServiceTests.swift */,
-				C58147820D60C91A9A6D4A40 /* CoachAnalysisTests.swift */,
 				371FFBD9B8AC453A61C081C9 /* EndOfGameTests.swift */,
 				32B1EEE2DAB80DB870608913 /* EngineSmokeTests.swift */,
 				C61C79DA7046670A7A754101 /* ExportBuilderTests.swift */,
@@ -550,7 +541,6 @@
 				EDE9FB68BB6BE923FF1EBD81 /* BrilliantMovesTests.swift in Sources */,
 				6E1417EB2811D4B1CA4A92AD /* CaptureSummarizerTests.swift in Sources */,
 				26669C0211BE62B5B178FB85 /* ChessComServiceTests.swift in Sources */,
-				B4BE4A0E44098B8B42046CD5 /* CoachAnalysisTests.swift in Sources */,
 				2DA4E857DACCA44833A8C7E9 /* EndOfGameTests.swift in Sources */,
 				1C861F3DB6A3827E5DF966CF /* EngineSmokeTests.swift in Sources */,
 				76257E3BDB064D9008AE923D /* ExportBuilderTests.swift in Sources */,
@@ -585,8 +575,6 @@
 				07E321F4BFB0ABAC7C88EC50 /* ChessPieceShape.swift in Sources */,
 				72B3D844C48915E122147F97 /* ChessReviewerApp.swift in Sources */,
 				F7F1A6FD70EB122F5BC61CE5 /* ClassificationLegend.swift in Sources */,
-				DE40A651E50C220FCF5AB295 /* CoachAnalysis.swift in Sources */,
-				D41699E20915B38F53B99511 /* CoachView.swift in Sources */,
 				2057CFDD4E8CBD9B78A74386 /* Components.swift in Sources */,
 				3A112135E32241C3E1077ED1 /* Database.swift in Sources */,
 				19C6127D6547DBBADDA00B18 /* EnginePool.swift in Sources */,

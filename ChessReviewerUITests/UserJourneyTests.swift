@@ -165,7 +165,7 @@ final class UserJourneyTests: XCTestCase {
         openAccount()
 
         // All bottom tabs are present, in order.
-        for label in ["Analyze All", "Puzzles", "Brilliant", "Repertoire", "Stats", "Coach"] {
+        for label in ["Analyze All", "Puzzles", "Brilliant", "Repertoire", "Stats"] {
             XCTAssertTrue(app.buttons[label].exists, "tab '\(label)'")
         }
 

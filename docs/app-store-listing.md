@@ -73,7 +73,7 @@ Reviewer is not affiliated with or endorsed by them.
 ## Keywords (100 chars max, commas count toward the limit)
 
 ```
-analysis,blunder,lichess,chesscom,training,opening,repertoire,tactics,improve,coach,game,engine
+analysis,blunder,lichess,chesscom,training,opening,repertoire,tactics,improve,game,engine
 ```
 
 (95 chars. Deliberately excludes chess/review (app name) and

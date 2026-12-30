@@ -1063,27 +1063,9 @@ final class AppModel: ObservableObject {
         await store.loadAnalysis(platform: game.platform, username: profile.username, gameId: game.id)
     }
 
-    /// The Coach tab's aggregation: pair the account's games with their
-    /// stored analyses and summarize off the main thread (the pure
-    /// `CoachAnalysis` maths does the work; this is the IO + threading shell).
-    func coachSummary(_ profile: PlayerProfile) async -> CoachAnalysis.Summary {
-        let games = self.games[profile.id] ?? []
-        guard !games.isEmpty else { return CoachAnalysis.Summary() }
-        let analyses = await store.loadAnalyses(
-            platform: profile.platform, username: profile.username)
-        guard !analyses.isEmpty else { return CoachAnalysis.Summary() }
-        let pairs: [(game: GameRecord, analysis: GameAnalysis)] = games.compactMap { game in
-            analyses[game.id].map { (game, $0) }
-        }
-        let username = profile.username
-        return await Task.detached(priority: .userInitiated) {
-            CoachAnalysis.summarize(pairs, username: username)
-        }.value
-    }
-
     /// The Brilliant gallery's data: every brilliant move the player has
     /// played across the account's analyzed games (pure `BrilliantMoves`
-    /// collection over the same game+analysis pairing the Coach uses).
+    /// collection over the account's games paired with their stored analyses).
     func brilliantMoves(_ profile: PlayerProfile) async -> [BrilliantMoveEntry] {
         let games = self.games[profile.id] ?? []
         guard !games.isEmpty else { return [] }

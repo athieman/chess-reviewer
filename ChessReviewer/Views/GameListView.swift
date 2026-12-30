@@ -167,7 +167,6 @@ struct GameListView: View {
         case brilliant = "Brilliant"
         case repertoire = "Repertoire"
         case stats = "Stats"
-        case coach = "Coach"
 
         var id: String { rawValue }
 
@@ -178,7 +177,6 @@ struct GameListView: View {
             case .brilliant: return "wand.and.stars"
             case .repertoire: return "list.bullet.rectangle"
             case .stats: return "chart.bar"
-            case .coach: return "lightbulb"
             }
         }
     }
@@ -193,7 +191,6 @@ struct GameListView: View {
                 case .brilliant: BrilliantMovesView(profile: profile)
                 case .repertoire: RepertoireView(profile: profile)
                 case .stats: StatsView(profile: profile)
-                case .coach: CoachView(profile: profile)
                 }
             } else {
                 gamesList

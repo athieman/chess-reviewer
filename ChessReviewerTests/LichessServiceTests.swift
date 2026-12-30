@@ -2,7 +2,8 @@ import XCTest
 @testable import ChessReviewer
 
 /// Lichess API client against a mocked transport: profile parsing, the
-/// NDJSON game stream, and the single polite 429 retry. No live network.
+/// NDJSON game stream, and the shared retry policy (up to 10 attempts,
+/// exponential backoff with jitter). No live network.
 final class LichessServiceTests: XCTestCase {
     private var service: LichessService!
 
@@ -137,18 +138,18 @@ final class LichessServiceTests: XCTestCase {
 
     // MARK: Rate limit
 
-    func testRateLimitRetriesOnce() async throws {
+    func testRateLimitRetriesUntilSuccess() async throws {
         var calls = 0
         MockURLProtocol.handler = { _ in
             calls += 1
-            if calls == 1 {
+            if calls <= 3 {
                 return MockURLProtocol.Stub(status: 429, headers: ["Retry-After": "9"])
             }
             return MockURLProtocol.Stub(status: 200, body: Data())
         }
         let games = try await service.fetchGames(username: "x")
         XCTAssertEqual(games.count, 0)
-        XCTAssertEqual(calls, 2, "exactly one polite retry")
+        XCTAssertEqual(calls, 4, "retries until the first success")
     }
 
     func testRateLimitRetryFailureThrows() async {
@@ -163,7 +164,8 @@ final class LichessServiceTests: XCTestCase {
         } catch {
             XCTFail("wrong error type: \(error)")
         }
-        XCTAssertEqual(MockURLProtocol.requestedURLs.count, 2)
+        XCTAssertEqual(MockURLProtocol.requestedURLs.count, RetryPolicy.maxAttempts,
+                       "exhausts the full attempt budget before giving up")
     }
 
     // MARK: Helpers

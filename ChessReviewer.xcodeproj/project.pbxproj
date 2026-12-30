@@ -63,6 +63,7 @@
 		B6B86F703AF8A34390C85526 /* TimeControlCategoryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = BE300E89F390071208BCD598 /* TimeControlCategoryTests.swift */; };
 		B975CB4E98E4E359E8ECC0DC /* OpeningNames.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3816DC3B045D0AB42EDE334D /* OpeningNames.swift */; };
 		B9B9097BE9DB9E8AD8F397EC /* LichessService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 82206381A0C18EBC7EAAE0B6 /* LichessService.swift */; };
+		BAAEB8F9523EAFB82444B252 /* RetryPolicyTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 378D078C04DBA5B6B70BE73B /* RetryPolicyTests.swift */; };
 		BFB4AA54FF98F899E8ED26BF /* GameListView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 98AD145BA0FA69D1E4A95AF4 /* GameListView.swift */; };
 		C04963607F09F72C0BBF5667 /* IllegalMoveExplanation.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8D9B47F6B79543B09EB0FB3E /* IllegalMoveExplanation.swift */; };
 		C0E90EC5B6B0D2CA520CD80F /* Models.swift in Sources */ = {isa = PBXBuildFile; fileRef = 545AAD9598A12C48576D70A0 /* Models.swift */; };
@@ -73,6 +74,7 @@
 		DE5056947AC3CA7997C8F82A /* ScoutAnalysisTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 146469E28D981FCE08303331 /* ScoutAnalysisTests.swift */; };
 		E424A6D542E6219450B338A0 /* AppModelTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = ABB067C2886CE1392CF95F2E /* AppModelTests.swift */; };
 		E57246F3B5134241ECECB496 /* UserJourneyTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F4FB2FC6E0CA6F1DAB4F2044 /* UserJourneyTests.swift */; };
+		ECD4FF8429AADD68D933D84D /* RetryPolicy.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5487DE24DE70470269786C24 /* RetryPolicy.swift */; };
 		EDE9FB68BB6BE923FF1EBD81 /* BrilliantMovesTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F969A3F87F6AF7E161C5CA95 /* BrilliantMovesTests.swift */; };
 		EE10A42EBB2CF0ABE0FD885C /* Puzzle.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3AF3D8B33F94B3F2A58D18EB /* Puzzle.swift */; };
 		EF5EA7E219E39C0FDA9FE1F8 /* BoardView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F05177603A6595BDC65B5D5B /* BoardView.swift */; };
@@ -129,6 +131,7 @@
 		36D8768FB1E083976FF340F8 /* knight.svg */ = {isa = PBXFileReference; path = knight.svg; sourceTree = "<group>"; };
 		36E62A024BA4A30C411898EA /* IllegalMoveExplanationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IllegalMoveExplanationTests.swift; sourceTree = "<group>"; };
 		371FFBD9B8AC453A61C081C9 /* EndOfGameTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EndOfGameTests.swift; sourceTree = "<group>"; };
+		378D078C04DBA5B6B70BE73B /* RetryPolicyTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RetryPolicyTests.swift; sourceTree = "<group>"; };
 		3816DC3B045D0AB42EDE334D /* OpeningNames.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OpeningNames.swift; sourceTree = "<group>"; };
 		392423CE45D31242774EED70 /* OpeningFamiliesTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OpeningFamiliesTests.swift; sourceTree = "<group>"; };
 		3AF3D8B33F94B3F2A58D18EB /* Puzzle.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Puzzle.swift; sourceTree = "<group>"; };
@@ -142,6 +145,7 @@
 		43B5B44FF853C534CAEC2DAB /* ChessReviewerEngine.xcframework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.xcframework; name = ChessReviewerEngine.xcframework; path = Frameworks/ChessReviewerEngine.xcframework; sourceTree = "<group>"; };
 		4933148FBE00F6D6A1BDAD81 /* CaptureSummarizerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CaptureSummarizerTests.swift; sourceTree = "<group>"; };
 		545AAD9598A12C48576D70A0 /* Models.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Models.swift; sourceTree = "<group>"; };
+		5487DE24DE70470269786C24 /* RetryPolicy.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RetryPolicy.swift; sourceTree = "<group>"; };
 		54A8A3BEF63ABE7B5DA15055 /* ExportBuilder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ExportBuilder.swift; sourceTree = "<group>"; };
 		55312A8539FECCB054603E61 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		55B823A8AA7379D19EC3752B /* ChessReviewerTests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = ChessReviewerTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -246,6 +250,7 @@
 			children = (
 				A1E6A4777BA85A39D6954368 /* ChessComService.swift */,
 				82206381A0C18EBC7EAAE0B6 /* LichessService.swift */,
+				5487DE24DE70470269786C24 /* RetryPolicy.swift */,
 				D5B9D7207F0473DE7FCB846F /* SpeechService.swift */,
 			);
 			path = Services;
@@ -334,6 +339,7 @@
 				392423CE45D31242774EED70 /* OpeningFamiliesTests.swift */,
 				BE80E7814D5322B6069404E1 /* OpeningNamesTests.swift */,
 				296A6DD88EFC60411BAFA51B /* PGNFileImportTests.swift */,
+				378D078C04DBA5B6B70BE73B /* RetryPolicyTests.swift */,
 				94314E5E3FDF5F7C15BA5C55 /* ReviewLogicTests.swift */,
 				146469E28D981FCE08303331 /* ScoutAnalysisTests.swift */,
 				172743A7A2F5B88F4DB2293B /* SpeechTextTests.swift */,
@@ -551,6 +557,7 @@
 				F7C929713FF24B14F9B0FBF5 /* OpeningFamiliesTests.swift in Sources */,
 				1397DE453DC820FD777358FD /* OpeningNamesTests.swift in Sources */,
 				5154A9540455DF9EDEEF98FD /* PGNFileImportTests.swift in Sources */,
+				BAAEB8F9523EAFB82444B252 /* RetryPolicyTests.swift in Sources */,
 				B26D59327FB87D5432F8E20E /* ReviewLogicTests.swift in Sources */,
 				DE5056947AC3CA7997C8F82A /* ScoutAnalysisTests.swift in Sources */,
 				7E75D3637ADC75BC24222A3E /* SpeechTextTests.swift in Sources */,
@@ -598,6 +605,7 @@
 				EE10A42EBB2CF0ABE0FD885C /* Puzzle.swift in Sources */,
 				90EF5130B345D621B6FEB3AB /* PuzzlesView.swift in Sources */,
 				C640D755D180306898740774 /* RepertoireView.swift in Sources */,
+				ECD4FF8429AADD68D933D84D /* RetryPolicy.swift in Sources */,
 				35FBD8B0FA9F6B3115A3D75E /* ReviewEval.swift in Sources */,
 				F3AEFAF1E630EF04DD9C5439 /* ScoutAnalysis.swift in Sources */,
 				B1C2DEAA86EDFD233FE3F92A /* ScoutingView.swift in Sources */,

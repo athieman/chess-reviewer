@@ -97,6 +97,41 @@ struct LichessService {
         return f.string(from: date)
     }
 
+    // MARK: HTTP
+
+    /// Performs a GET with the shared retry policy: up to
+    /// `RetryPolicy.maxAttempts` attempts with exponential backoff and
+    /// jitter, honouring `Retry-After` on 429. Non-retryable statuses are
+    /// returned as-is so the caller maps them; transport failures are
+    /// retried on the same backoff path.
+    private func perform(_ request: URLRequest) async throws -> (Data, HTTPURLResponse) {
+        var retryAfterNs: UInt64?
+        var lastError: Error?
+        for attempt in 0..<RetryPolicy.maxAttempts {
+            if attempt > 0 {
+                try await Task.sleep(nanoseconds: RetryPolicy.delayNs(
+                    beforeRetry: attempt - 1, retryAfterNs: retryAfterNs, scale: retryDelayScale))
+                retryAfterNs = nil
+            }
+            do {
+                let (data, response) = try await session.data(for: request)
+                guard let http = response as? HTTPURLResponse else { throw ServiceError.http(-1) }
+                if http.statusCode == 429, attempt < RetryPolicy.maxAttempts - 1 {
+                    let retryAfter = http.value(forHTTPHeaderField: "Retry-After").flatMap(Int.init) ?? 5
+                    retryAfterNs = UInt64(max(retryAfter, 0)) * 1_000_000_000
+                    continue
+                }
+                return (data, http)
+            } catch is CancellationError {
+                throw CancellationError()
+            } catch {
+                if Task.isCancelled { throw CancellationError() }
+                lastError = error
+            }
+        }
+        throw lastError ?? ServiceError.http(429)
+    }
+
     // MARK: Profile
 
     /// Returns the account's display name and creation date, or nil if the
@@ -104,8 +139,7 @@ struct LichessService {
     func profile(username: String) async throws -> (name: String, createdAt: Date)? {
         var request = URLRequest(url: URL(string: "\(Self.apiBase)/api/user/\(username.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? username)")!)
         request.setValue("chess-reviewer/1.0", forHTTPHeaderField: "User-Agent")
-        let (data, response) = try await session.data(for: request)
-        guard let http = response as? HTTPURLResponse else { throw ServiceError.http(-1) }
+        let (data, http) = try await perform(request)
         switch http.statusCode {
         case 200:
             guard
@@ -147,17 +181,7 @@ struct LichessService {
         // instead of the NDJSON stream we parse.
         request.setValue("application/x-ndjson", forHTTPHeaderField: "Accept")
 
-        let (data, response) = try await session.data(for: request)
-        guard let http = response as? HTTPURLResponse else { throw ServiceError.http(-1) }
-        if http.statusCode == 429 {
-            // One polite retry after the requested delay.
-            let retryAfter = http.value(forHTTPHeaderField: "Retry-After").flatMap { Int($0) } ?? 5
-            try await Task.sleep(nanoseconds: UInt64(Double(retryAfter) * retryDelayScale) * 1_000_000_000)
-            let (retryData, retryResponse) = try await session.data(for: request)
-            guard let retryHttp = retryResponse as? HTTPURLResponse else { throw ServiceError.http(-1) }
-            guard retryHttp.statusCode == 200 else { throw ServiceError.http(retryHttp.statusCode) }
-            return Self.parseGamesNDJSON(retryData)
-        }
+        let (data, http) = try await perform(request)
         guard http.statusCode == 200 else { throw ServiceError.http(http.statusCode) }
         return Self.parseGamesNDJSON(data)
     }

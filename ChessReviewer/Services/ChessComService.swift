@@ -242,34 +242,49 @@ struct ChessComService {
         var statusCode: Int
     }
 
-    /// Server-side failures the API produces under load; worth retrying.
-    private static let transientStatuses: Set<Int> = [500, 502, 503, 504]
-
     private func get(_ urlString: String) async throws -> (Data, HTTPResponse) {
         var request = URLRequest(url: URL(string: urlString)!)
         request.setValue("chess-reviewer/1.0", forHTTPHeaderField: "User-Agent")
 
-        var delayNs: UInt64 = 0
         var last: (Data, HTTPResponse)?
-        // Retry 429 (honouring Retry-After) and transient 5xx a few times;
-        // chess.com serves both under load and one bad response used to
-        // abort whole downloads.
-        for attempt in 0..<4 {
-            if delayNs > 0 { try await Task.sleep(nanoseconds: UInt64(Double(delayNs) * retryDelayScale)) }
-            let (data, response) = try await session.data(for: request)
-            guard let http = response as? HTTPURLResponse else { throw ServiceError.http(-1) }
-            last = (data, HTTPResponse(statusCode: http.statusCode))
-
-            if http.statusCode == 429 {
-                let retryAfter = http.value(forHTTPHeaderField: "Retry-After").flatMap { Int($0) } ?? 10
-                delayNs = UInt64(max(retryAfter, 2)) * 1_000_000_000
-            } else if Self.transientStatuses.contains(http.statusCode), attempt < 3 {
-                delayNs = 3_000_000_000
-            } else {
+        var retryAfterNs: UInt64?
+        var lastError: Error?
+        // Up to RetryPolicy.maxAttempts attempts with exponential backoff
+        // and jitter: chess.com serves 429 and 5xx under load, and one bad
+        // response used to abort whole downloads. Retry-After, when sent,
+        // floors the delay.
+        for attempt in 0..<RetryPolicy.maxAttempts {
+            if attempt > 0 {
+                try await Task.sleep(nanoseconds: RetryPolicy.delayNs(
+                    beforeRetry: attempt - 1, retryAfterNs: retryAfterNs, scale: retryDelayScale))
+                retryAfterNs = nil
+            }
+            do {
+                let (data, response) = try await session.data(for: request)
+                guard let http = response as? HTTPURLResponse else { throw ServiceError.http(-1) }
+                last = (data, HTTPResponse(statusCode: http.statusCode))
+                lastError = nil
+                if RetryPolicy.isRetryableStatus(http.statusCode) {
+                    if http.statusCode == 429 {
+                        let retryAfter = http.value(forHTTPHeaderField: "Retry-After").flatMap(Int.init) ?? 10
+                        retryAfterNs = UInt64(max(retryAfter, 0)) * 1_000_000_000
+                    }
+                    continue
+                }
                 return last!
+            } catch is CancellationError {
+                throw CancellationError()
+            } catch {
+                if Task.isCancelled { throw CancellationError() }
+                // Transport failure (timeout, dropped connection): retried
+                // on the same backoff path as a retryable status.
+                lastError = error
             }
         }
-        return last!
+        // Attempts exhausted: hand the last status back for the caller to
+        // map into an error, or rethrow the last transport failure.
+        if let last { return last }
+        throw lastError ?? ServiceError.http(-1)
     }
 }
 /// The slice of ChessComService the app actually uses — injected into

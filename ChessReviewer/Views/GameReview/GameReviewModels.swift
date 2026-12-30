@@ -38,6 +38,21 @@ struct RootEval {
     let best: String?
 }
 
+/// One row of the training result's move comparison: the move (SAN), its
+/// classification, the win share from the player's side, and the evaluation
+/// of the position AFTER the move — the game review's equivalent of the
+/// puzzle panel's three-move table.
+struct TrainingMoveRow: Identifiable, Equatable {
+    let id = UUID()
+    let title: String
+    let san: String
+    let classification: MoveClassification?
+    let win: Double?
+    /// The "what if" number: the position after this move, from the mover's
+    /// perspective ("+1.2", "-0.4", "+M3").
+    let postEval: String?
+}
+
 /// One "find the better move" practice session, paused at a bad move.
 struct TrainingSession: Equatable {
     /// 1-based ply of the bad move being reviewed.
@@ -47,4 +62,7 @@ struct TrainingSession: Equatable {
         case result(userMove: String, correct: Bool)
     }
     var phase: Phase = .asking(userMove: nil)
+    /// The post-guess comparison rows (guess, best, game move). Empty while
+    /// the engine is still computing them — or when no analysis is available.
+    var rows: [TrainingMoveRow] = []
 }

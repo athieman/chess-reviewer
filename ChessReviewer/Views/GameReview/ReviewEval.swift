@@ -89,6 +89,30 @@ enum ReviewEval {
         return whiteShare(centipawns: Int(score))
     }
 
+    /// Display label for a position's evaluation from the side that just
+    /// moved ("+1.2", "-0.4", "+M3"), given the raw search result of the
+    /// resulting position — whose side to move is the OPPONENT, so the score
+    /// and the mate sign both flip into the mover's frame.
+    static func evalLabel(afterScore: Int32, afterMate: Int32) -> String {
+        if afterMate != 0 {
+            let n = max(abs(Int(afterMate)), 1)
+            return afterMate < 0 ? "+M\(n)" : "-M\(n)"
+        }
+        return evalLabel(moverCp: -afterScore)
+    }
+
+    /// Display label from a mover-relative, mate-normalised centipawn
+    /// value (the stored-analysis form: |cp| >= 9000 encodes a mate in
+    /// |cp| - 9000, positive when the mover delivers it).
+    static func evalLabel(moverCp: Int32) -> String {
+        let cp = Int(moverCp)
+        if abs(cp) >= 9000 {
+            let n = max(abs(cp) - 9000, 1)
+            return cp > 0 ? "+M\(n)" : "-M\(n)"
+        }
+        return String(format: "%@%.1f", cp >= 0 ? "+" : "-", abs(Double(cp)) / 100.0)
+    }
+
     /// Win share (0...1) for the side that JUST moved, given the resulting
     /// position's search result — whose side-to-move is the OPPONENT, so the
     /// mover's share is the sigmoid of the flipped score (same symmetry as

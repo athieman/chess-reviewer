@@ -49,8 +49,8 @@ final class ChessComServiceTests: XCTestCase {
         } catch {
             return XCTFail("wrong error type: \(error)")
         }
-        // 5xx is transient: initial attempt + 3 retries.
-        XCTAssertEqual(MockURLProtocol.requestedURLs.count, 4)
+        // 5xx is transient: the full attempt budget before giving up.
+        XCTAssertEqual(MockURLProtocol.requestedURLs.count, RetryPolicy.maxAttempts)
     }
 
     // MARK: Archives

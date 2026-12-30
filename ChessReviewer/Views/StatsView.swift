@@ -144,8 +144,9 @@ struct StatsView: View {
     }
 
     /// The whole dashboard's aggregation, as a pure function of the
-    /// account's games (newest last) and the player's handle.
-    private static func compute(games: [GameRecord], username: String) -> StatsSnapshot {
+    /// account's games (newest last) and the player's handle. Nonisolated:
+    /// the .task builds it on a detached task.
+    nonisolated private static func compute(games: [GameRecord], username: String) -> StatsSnapshot {
         var s = StatsSnapshot()
         s.total = games.count
         for game in games {

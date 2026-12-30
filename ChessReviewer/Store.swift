@@ -311,7 +311,7 @@ actor Store {
     /// makes it idempotent, and a database row that already exists (a
     /// later sync that beat the migration) wins over the legacy file.
     private func migrateLegacyAccountIfNeeded(platform: Platform, username: String) async {
-        guard let database else { return }
+        guard database != nil else { return }
         let fm = FileManager.default
         let gameDir = gamesDirectory(platform: platform, username: username)
         let analysisDir = analysisDirectory(platform: platform, username: username)

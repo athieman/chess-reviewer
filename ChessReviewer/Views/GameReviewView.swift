@@ -32,7 +32,6 @@ struct GameReviewView: View {
     @State private var trainedPlies: Set<Int> = []
     @State private var selectedSquare: String?
     @State private var legalTargets: [String] = []
-    @State private var celebrate = false
     /// Moves played outside the game's main line — positions that were not
     /// actually played, analyzed on demand with best-move arrows and
     /// chess.com-style classifications. Displayed as a row below the game's
@@ -281,7 +280,6 @@ struct GameReviewView: View {
                             }
                             if displayedAnalysis != nil {
                                 MoveBadgeLegend()
-                                theoryDeviationRow
                                 keyMomentsPanel
                             }
                             moveStrip
@@ -314,7 +312,6 @@ struct GameReviewView: View {
                     }
                     if displayedAnalysis != nil {
                         MoveBadgeLegend()
-                        theoryDeviationRow
                         keyMomentsPanel
                     }
                     moveStrip
@@ -773,8 +770,6 @@ struct GameReviewView: View {
         let assessment = assessment(at: session.ply)
         return TrainingPanelView(
             session: session,
-            celebrate: celebrate,
-            assessment: assessment,
             questionText: trainingQuestionText(session, assessment),
             onSkip: { endTraining(advance: true) },
             onContinue: { endTraining(advance: true) })
@@ -871,7 +866,6 @@ struct GameReviewView: View {
         if let session = training, target != session.ply {
             SpeechManager.shared.stop()
             training = nil
-            celebrate = false
         }
         ply = max(0, min(target, moves.count))
         maybeStartTraining()
@@ -890,7 +884,6 @@ struct GameReviewView: View {
         if training != nil {
             SpeechManager.shared.stop()
             training = nil
-            celebrate = false
         }
         linePly = index
     }
@@ -1036,29 +1029,6 @@ struct GameReviewView: View {
         .accessibilityIdentifier("key-moment-\(moment.ply)")
     }
 
-    /// "Left book at move N…" — the game's first out-of-book move from a
-    /// theory position, tappable to jump straight there.
-    @ViewBuilder
-    private var theoryDeviationRow: some View {
-        if let devPly = displayedAnalysis?.theoryDeviationPly,
-           devPly >= 1, Int(devPly) <= moves.count {
-            Button {
-                jump(to: Int(devPly))
-            } label: {
-                HStack(spacing: 5) {
-                    Image(systemName: "book")
-                        .font(.caption)
-                    Text("Left book at \(plyLabel(Int(devPly)))")
-                        .font(.caption)
-                }
-                .foregroundStyle(.secondary)
-            }
-            .buttonStyle(.plain)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .accessibilityIdentifier("theory-deviation")
-        }
-    }
-
     // MARK: Practice from a moment
 
     /// Start a training-style quiz on the position BEFORE the given ply — the
@@ -1076,7 +1046,6 @@ struct GameReviewView: View {
         legalTargets = []
         pendingPromotion = nil
         linePly = nil
-        celebrate = false
         // Mark the move practiced so the auto-pause does not re-trigger it
         // when playback walks through again.
         trainedPlies.insert(targetPly)
@@ -1133,7 +1102,6 @@ struct GameReviewView: View {
         training = nil
         selectedSquare = nil
         legalTargets = []
-        celebrate = false
         if advance {
             // Clamped: a pause on the game's LAST move must not walk past
             // the end, or the end-of-game dialog check (ply == moves.count)
@@ -1642,10 +1610,115 @@ struct GameReviewView: View {
         training = TrainingSession(ply: session.ply, phase: .result(userMove: userSan, correct: correct))
         selectedSquare = nil
         legalTargets = []
-        if correct {
-            celebrate = true
-        }
+        computeTrainingRows(sessionPly: session.ply, assessment: assessment,
+                            guessUci: uci, guessSan: userSan, correct: correct)
         speakResult(userSan: userSan, correct: correct, assessment: assessment)
+    }
+
+    /// Builds the three-move comparison the training result panel shows —
+    /// the guess, the best move, and the move played in the game — each
+    /// classified, with win shares from the player's side, like the puzzle
+    /// panel. The best and game rows come from the stored analysis; the
+    /// guess's position is searched fresh (off the main thread) unless the
+    /// guess IS one of the other two rows' move, in which case it adopts
+    /// their stored numbers so one move never carries two verdicts in the
+    /// same panel.
+    private func computeTrainingRows(sessionPly: Int, assessment: MoveAssessment,
+                                     guessUci: String, guessSan: String, correct: Bool) {
+        guard sessionPly >= 1, sessionPly - 1 < fens.count else { return }
+        let fen = fens[sessionPly - 1]
+        let bestSan = assessment.bestSan ?? assessment.bestUci ?? "?"
+        // Best-move win share: the stored pre-move evaluation is
+        // mover-relative and the mover is the side to move, so its sigmoid
+        // is directly the player's share. Mate-scale values saturate.
+        let bestWin = ReviewEval.sideWinShare(score: assessment.evalBeforeCp, mate: 0)
+        // The best move leads to the pre-move position's own evaluation —
+        // the stored, mover-relative value, labelled directly.
+        let bestPostEval = ReviewEval.evalLabel(moverCp: assessment.evalBeforeCp)
+        // Game row: the stored post-move evaluation, negated into the
+        // opponent's frame moverWinShare expects.
+        let gameRow = TrainingMoveRow(
+            title: "In your game", san: assessment.san,
+            classification: assessment.classification,
+            win: ReviewEval.moverWinShare(afterScore: -assessment.evalAfterCp, afterMate: 0),
+            postEval: ReviewEval.evalLabel(moverCp: assessment.evalAfterCp))
+
+        let guessMatchesGame = String(guessUci.prefix(4)) == String(assessment.uci.prefix(4))
+        if correct || guessMatchesGame {
+            let rows = [
+                TrainingMoveRow(
+                    title: "Your move", san: guessSan,
+                    classification: correct ? .best : assessment.classification,
+                    win: correct ? bestWin : gameRow.win,
+                    // The guess IS one of the other rows' move: the position
+                    // after it is that row's position.
+                    postEval: correct ? bestPostEval : gameRow.postEval),
+                TrainingMoveRow(title: "Best move", san: bestSan,
+                                classification: .best, win: bestWin,
+                                postEval: bestPostEval),
+                gameRow,
+            ]
+            applyTrainingRows(rows, forPly: sessionPly)
+            return
+        }
+
+        let movetime = AnalysisSettings.movetimeMs
+        Task.detached(priority: .userInitiated) {
+            let search = self.makeAnalysisEngine()
+            defer { EnginePool.shared.release(search) }
+            let limits = SearchLimits(depth: 0, movetimeMs: movetime, softNodes: 0, hardNodes: 0)
+            var rows: [TrainingMoveRow]
+            if (try? search.setFen(fen: fen)) != nil,
+               let before = try? search.analyze(limits: limits),
+               (try? search.makeMove(uci: guessUci)) != nil,
+               let after = try? search.analyze(limits: limits) {
+                let classification = classifyExploredMove(
+                    beforeScore: before.score, beforeMate: before.mate,
+                    afterScore: after.score, afterMate: after.mate,
+                    beforeBest: before.bestMove, played: guessUci)
+                let win = ReviewEval.moverWinShare(afterScore: after.score, afterMate: after.mate)
+                // The best move's "what if" position, searched fresh too —
+                // unless the stored best UCI is unavailable, where the
+                // stored pre-move label stands in.
+                var bestPostEval = bestPostEval
+                if let bestUci = assessment.bestUci,
+                   (try? search.setFen(fen: fen)) != nil,
+                   (try? search.makeMove(uci: bestUci)) != nil,
+                   let afterBest = try? search.analyze(limits: limits) {
+                    bestPostEval = ReviewEval.evalLabel(afterScore: afterBest.score, afterMate: afterBest.mate)
+                }
+                rows = [
+                    TrainingMoveRow(title: "Your move", san: guessSan,
+                                    classification: classification, win: win,
+                                    postEval: ReviewEval.evalLabel(afterScore: after.score, afterMate: after.mate)),
+                    TrainingMoveRow(title: "Best move", san: bestSan,
+                                    classification: .best, win: bestWin,
+                                    postEval: bestPostEval),
+                    gameRow,
+                ]
+            } else {
+                // Engine unavailable: name the three moves, classify nothing.
+                rows = [
+                    TrainingMoveRow(title: "Your move", san: guessSan,
+                                    classification: nil, win: nil, postEval: nil),
+                    TrainingMoveRow(title: "Best move", san: bestSan,
+                                    classification: .best, win: bestWin,
+                                    postEval: bestPostEval),
+                    gameRow,
+                ]
+            }
+            let computedRows = rows
+            await MainActor.run { self.applyTrainingRows(computedRows, forPly: sessionPly) }
+        }
+    }
+
+    /// Stores the comparison rows on the paused session, if it is still the
+    /// same pause (navigation or Skip may have dismissed it meanwhile).
+    private func applyTrainingRows(_ rows: [TrainingMoveRow], forPly ply: Int) {
+        guard var session = training, session.ply == ply,
+              case .result = session.phase else { return }
+        session.rows = rows
+        training = session
     }
 
     /// Voice the response to a guess, when a voice is selected: a correct

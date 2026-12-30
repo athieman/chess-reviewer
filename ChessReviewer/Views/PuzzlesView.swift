@@ -520,7 +520,7 @@ struct PuzzlePlayView: View {
     /// fields (the caller then falls back to searching). Keeping this out of
     /// the search closure also keeps that closure small enough for the type
     /// checker.
-    private static func storedGameRow(_ puzzle: PuzzleRecord)
+    nonisolated private static func storedGameRow(_ puzzle: PuzzleRecord)
         -> (san: String, classification: MoveClassification?, win: Double?)? {
         guard let afterCp = puzzle.evalAfterCp else { return nil }
         let classification: MoveClassification?
@@ -854,7 +854,7 @@ struct PuzzlePlayView: View {
     }
 
     /// One blocking search of a position at the current analysis speed.
-    private static func searchPosition(
+    nonisolated private static func searchPosition(
         _ holder: LazyChessEngine, fen: String, movetime: UInt64
     ) -> (score: Int32, mate: Int32, bestUci: String, bestSan: String?)? {
         let search = holder.borrowing()

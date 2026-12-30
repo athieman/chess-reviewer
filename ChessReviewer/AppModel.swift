@@ -213,21 +213,6 @@ private struct MonthFetch {
     let error: Error?
 }
 
-/// Smooths the Download All rate: 100ms of pause per 10 games fetched,
-/// shared across the concurrent archive fetches so the overall pacing
-/// tracks the game count no matter how many months are in flight.
-private actor DownloadPacer {
-    private var gamesSincePause = 0
-
-    func pace(games: Int) async throws {
-        gamesSincePause += games
-        let pauses = gamesSincePause / 10
-        guard pauses > 0 else { return }
-        gamesSincePause -= pauses * 10
-        try await Task.sleep(nanoseconds: UInt64(pauses) * 100_000_000)
-    }
-}
-
 @MainActor
 final class AppModel: ObservableObject {
     /// Injectable for tests (fake services + a temporary store); the app
@@ -649,17 +634,31 @@ final class AppModel: ObservableObject {
                 var cursor = Date()
                 var emptyPages = 0
                 var lastPageError: Error?
+                // Consecutive page failures: a rate-limit stall waits it out
+                // and re-fetches the SAME page (the cursor has not moved),
+                // so the walk resumes where it stopped instead of silently
+                // truncating the download. Only persistent failure ends it.
+                var pageFailures = 0
                 while !Task.isCancelled, emptyPages < 2, cursor >= createdAt.addingTimeInterval(-86_400 * 30) {
                     let page: [GameRecord]
                     do {
                         page = try await lichess.fetchGames(username: profile.username, since: cursor, max: 100)
+                        pageFailures = 0
                     } catch is CancellationError {
                         throw CancellationError()
                     } catch {
-                        // A failed page stops paging but keeps what we have;
-                        // only a total failure surfaces as an error.
-                        lastPageError = error
-                        break
+                        pageFailures += 1
+                        guard pageFailures < 3 else {
+                            lastPageError = error
+                            break
+                        }
+                        // Wait out the stall (cancellable), then retry.
+                        do {
+                            try await Task.sleep(nanoseconds: 60_000_000_000)
+                        } catch {
+                            throw CancellationError()
+                        }
+                        continue
                     }
                     try await storeAndPublish(profile, page)
                     total += page.count
@@ -674,7 +673,6 @@ final class AppModel: ObservableObject {
                             break
                         }
                     }
-                    try? await Task.sleep(nanoseconds: 300_000_000)
                 }
                 if total == 0, let lastPageError {
                     throw lastPageError
@@ -684,7 +682,9 @@ final class AppModel: ObservableObject {
                 // Prune only archives predating account creation; nil (older
                 // profiles) downloads the full history.
                 let joined = profile.joinedAt
-                let relevant = archives.filter { url in
+                // Newest first: the walk starts at the most recent archive,
+                // so the newest games land in the store first.
+                let relevant = archives.reversed().filter { url in
                     guard let joined, let month = ChessComService.month(of: url) else { return true }
                     return month >= joined.addingTimeInterval(-86_400 * 62)
                 }
@@ -694,10 +694,6 @@ final class AppModel: ObservableObject {
                 var lastMonthError: Error?
                 var failedMonths = 0
                 var completed = 0
-                // Pacing: 100ms of pause per 10 games fetched, shared across
-                // the concurrent fetches so the overall rate tracks the
-                // game count regardless of how many months are in flight.
-                let pacer = DownloadPacer()
                 // Three archives at a time: an archive-sized account is
                 // network-latency-bound, and a small window multiplies the
                 // throughput without hammering the API. Each month still
@@ -715,10 +711,6 @@ final class AppModel: ObservableObject {
                                 do {
                                     let games = try await self.chesscom.fetchArchive(url)
                                     try await self.storeAndPublish(profile, games)
-                                    // Cancellable: cancelling during the pause
-                                    // ends the download, like cancellation
-                                    // anywhere else in the walk.
-                                    try await pacer.pace(games: games.count)
                                     return MonthFetch(count: games.count, error: nil)
                                 } catch is CancellationError {
                                     throw CancellationError()

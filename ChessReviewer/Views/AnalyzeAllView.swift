@@ -31,6 +31,50 @@ struct AnalyzeAllView: View {
                 .padding(.vertical, 2)
             }
 
+            // The run controls sit at the TOP of the page: the bottom tab
+            // bar overlays the list's lower edge, and a Cancel button that
+            // ends up under it is untapable (the tab bar swallows the tap).
+            // Progress-while-running is also the page's most important
+            // content, so leading with it is the right order anyway.
+            if case .analyzing(let done, let total) = model.syncStates[profile.id] {
+                Section("Progress") {
+                    ProgressView(value: Double(done) / Double(max(total, 1)))
+                    Text("\(done) of \(total) games handled")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                    Button("Cancel Analysis", role: .destructive) {
+                        model.cancelAnalyzeAll(profile)
+                    }
+                }
+            } else if model.queuedAnalyzeAllProfileIds.contains(profile.id) {
+                Section("Progress") {
+                    HStack(spacing: 8) {
+                        ProgressView().controlSize(.small)
+                        Text("Queued")
+                            .font(.subheadline.weight(.medium))
+                    }
+                    Text("Another account is analyzing right now — only one runs at a time. This one starts automatically when the engine is free.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                    Button("Cancel from Queue", role: .destructive) {
+                        model.cancelAnalyzeAll(profile)
+                    }
+                }
+            } else {
+                Section {
+                    Button {
+                        model.analyzeAll(profile)
+                    } label: {
+                        Label("Start Analyzing All Games", systemImage: "play.fill")
+                            .frame(maxWidth: .infinity)
+                    }
+                    // Stale games (speed or engine change) re-run even when
+                    // every game has a stored analysis, so only an empty
+                    // account disables the button.
+                    .disabled(!model.areGamesLoaded(profile) || (estimate?.total ?? 1) == 0)
+                }
+            }
+
             Section("Speed per Position") {
                 Picker("Speed", selection: $speedName) {
                     ForEach(Array(AnalysisSettings.movetimeDefaults.keys).sorted(), id: \.self) { name in
@@ -68,45 +112,6 @@ struct AnalyzeAllView: View {
                             .font(.caption)
                             .foregroundStyle(.secondary)
                     }
-                }
-            }
-
-            if case .analyzing(let done, let total) = model.syncStates[profile.id] {
-                Section("Progress") {
-                    ProgressView(value: Double(done) / Double(max(total, 1)))
-                    Text("\(done) of \(total) games handled")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                    Button("Cancel Analysis", role: .destructive) {
-                        model.cancelAnalyzeAll(profile)
-                    }
-                }
-            } else if model.queuedAnalyzeAllProfileIds.contains(profile.id) {
-                Section("Progress") {
-                    HStack(spacing: 8) {
-                        ProgressView().controlSize(.small)
-                        Text("Queued")
-                            .font(.subheadline.weight(.medium))
-                    }
-                    Text("Another account is analyzing right now — only one runs at a time. This one starts automatically when the engine is free.")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                    Button("Cancel from Queue", role: .destructive) {
-                        model.cancelAnalyzeAll(profile)
-                    }
-                }
-            } else {
-                Section {
-                    Button {
-                        model.analyzeAll(profile)
-                    } label: {
-                        Label("Start Analyzing All Games", systemImage: "play.fill")
-                            .frame(maxWidth: .infinity)
-                    }
-                    // Stale games (speed or engine change) re-run even when
-                    // every game has a stored analysis, so only an empty
-                    // account disables the button.
-                    .disabled(!model.areGamesLoaded(profile) || (estimate?.total ?? 1) == 0)
                 }
             }
         }
